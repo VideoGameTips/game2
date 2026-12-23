@@ -2,32 +2,41 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>TABS - Totally Accurate Battle Simulator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Army Sim</title>
+<!-- the bar of sushigamelab.com: back, rankings, language, account. On any other site there is no such file, and the game plays without. -->
+<script src="/sushi.js" data-game="army-sim"></script>
+<script src="zh.js"></script>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
-body { background: #1a1a2e; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; font-family: 'Courier New', monospace; color: #eee; }
-h1 { font-size: 1.4rem; letter-spacing: 3px; color: #f0c040; margin-bottom: 8px; text-transform: uppercase; }
-#ui { display: flex; align-items: center; gap: 24px; margin-bottom: 8px; width: 800px; }
+body { background: #1a1a2e; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; font-family: 'Courier New', monospace; color: #eee;
+  /* the field is 800 x 340; it grows with the window as long as the buttons below still fit */
+  --field: clamp(min(100vw - 20px, 640px), min(100vw - 20px, (100vh - 322px) * 800 / 340), 1200px); }
+h1 { display: grid; place-items: center; height: 48px; font-size: 1.4rem; letter-spacing: 3px; color: #f0c040; text-transform: uppercase; }   /* as high as the bar of sushigamelab.com, which covers it before a battle */
+#ui { display: flex; align-items: center; gap: min(24px, 3vw); margin-bottom: 8px; width: var(--field); }
 .base-info { flex: 1; }
 .base-info h2 { font-size: 0.85rem; letter-spacing: 2px; }
 .hp-bar-wrap { background: #333; border-radius: 4px; height: 18px; margin-top: 4px; overflow: hidden; border: 1px solid #555; }
 .hp-bar { height: 100%; border-radius: 4px; transition: width 0.2s; }
 #left-hp-bar { background: linear-gradient(90deg, #4fc3f7, #0288d1); }
 #right-hp-bar { background: linear-gradient(90deg, #ef9a9a, #c62828); float: right; }
-#status { text-align: center; font-size: 0.85rem; color: #aaa; min-width: 120px; }
-canvas { border: 2px solid #444; border-radius: 4px; display: block; }
-#controls { margin-top: 6px; width: 800px; }
-.spawn-row { display: flex; gap: 3px; align-items: center; margin-bottom: 3px; flex-wrap: wrap; }
+#status { text-align: center; font-size: 0.85rem; color: #ccc; min-width: 5.5em; }
+canvas { border: 2px solid #444; border-radius: 4px; display: block; width: var(--field); height: auto; }
+#controls { margin: 8px 0; width: var(--field); }
+#how { margin: 7px 2px 0; font: 14px/1.5 system-ui, sans-serif; color: #bbb; }
+.spawn-row { display: flex; gap: 4px; align-items: center; margin-bottom: 3px; flex-wrap: wrap; }
 .spawn-label { font-size: 0.6rem; color: #888; width: 18px; text-align: right; margin-right: 2px; flex-shrink: 0; }
-.sbtn { border: none; border-radius: 3px; cursor: pointer; font-family: 'Courier New', monospace; font-size: 0.55rem; font-weight: bold; letter-spacing: 0.5px; padding: 2px 4px; line-height: 1.4; }
+.sbtn { border: none; border-radius: 3px; cursor: pointer; font-family: 'Courier New', monospace; font-size: 12px; font-weight: bold; padding: 4px 7px; line-height: 1.4; touch-action: manipulation; }
+@media (pointer: coarse) { .sbtn { padding: 8px 9px; font-size: 13px; } .spawn-row { gap: 6px; } }
 .sbtn-l { background: #1a3a6b; color: #90caf9; }
 .sbtn-l:hover { background: #1565c0; }
 .sbtn-r { background: #6b1a1a; color: #ef9a9a; }
 .sbtn-r:hover { background: #c62828; }
 .sbtn-boss-l { background: #1b3a6b; color: #80d8ff; border: 1px solid #29b6f6; }
 .sbtn-boss-r { background: #6b1a1a; color: #ffcc80; border: 1px solid #ff9800; }
-#overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.85); border: 2px solid #f0c040; border-radius: 12px; padding: 32px 48px; text-align: center; display: none; }
-#overlay h2 { font-size: 2rem; color: #f0c040; margin-bottom: 12px; }
+#overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.85); border: 2px solid #f0c040; border-radius: 12px; padding: min(32px, 6vw) min(48px, 5vw); text-align: center; display: none; width: max-content; max-width: 100%; }
+#sushi-ticket { margin-top: 20px; }
+#overlay h2 { font-size: min(2rem, 7vw); color: #f0c040; margin-bottom: 12px; }
 #overlay p { color: #ccc; margin-bottom: 20px; }
 #restart-btn { background: #f0c040; color: #111; border: none; padding: 10px 28px; font-size: 1rem; border-radius: 6px; cursor: pointer; font-family: inherit; font-weight: bold; letter-spacing: 1px; }
 #restart-btn:hover { background: #ffe082; }
@@ -36,7 +45,7 @@ canvas { border: 2px solid #444; border-radius: 4px; display: block; }
 </style>
 </head>
 <body>
-<h1>TABS</h1>
+<h1>Army Sim</h1>
 <div id="ui">
   <div class="base-info" style="text-align:left">
     <h2 style="color:#4fc3f7">LEFT BASE</h2>
@@ -55,12 +64,12 @@ canvas { border: 2px solid #444; border-radius: 4px; display: block; }
   <div id="overlay">
     <h2 id="winner-text"></h2>
     <p id="overlay-sub"></p>
-    <button id="restart-btn" onclick="startGame()">PLAY AGAIN</button>
+    <button id="restart-btn" onclick="startGame(); begin()">PLAY AGAIN</button>
   </div>
 </div>
 <div id="controls">
   <div class="spawn-row">
-    <button class="sbtn" id="btn-side" onclick="toggleSpawnSide()" style="background:#1565c0;color:#fff;border:1px solid #42a5f5;font-size:0.6rem;padding:2px 7px;min-width:38px;">LEFT</button>
+    <button class="sbtn" id="btn-side" onclick="toggleSpawnSide()" style="background:#1565c0;color:#fff;border:1px solid #42a5f5;">LEFT</button>
     <button class="sbtn" id="spbtn-riot"       onclick="sp('riot')">RIOT</button>
     <button class="sbtn" id="spbtn-pistol"     onclick="sp('pistol')">PSTL</button>
     <button class="sbtn" id="spbtn-shotgun"    onclick="sp('shotgun')">SHTG</button>
@@ -122,87 +131,19 @@ canvas { border: 2px solid #444; border-radius: 4px; display: block; }
     <button class="sbtn sbtn-boss-l" id="spbtn-airhangar" onclick="sp('airhangar')">AHGR</button>
   </div>
   <div class="spawn-row" style="margin-top:4px;gap:5px;">
-    <button id="btn-spawn-freeze" class="sbtn" style="background:#2a2a2a;color:#aaa;border:1px solid #555;font-size:0.6rem;padding:2px 7px;" onclick="toggleSpawnFreeze()">SPAWN: ON</button>
-    <button id="btn-move-pause" class="sbtn" style="background:#2a2a2a;color:#aaa;border:1px solid #555;font-size:0.6rem;padding:2px 7px;" onclick="toggleMovePause()">MOVE: ON</button>
-    <button id="btn-turret-freeze" class="sbtn" style="background:#2a2a2a;color:#aaa;border:1px solid #555;font-size:0.6rem;padding:2px 7px;" onclick="toggleTurretFreeze()">CANNONS: ON</button>
+    <button id="btn-spawn-freeze" class="sbtn" style="background:#2a2a2a;color:#aaa;border:1px solid #555;" onclick="toggleSpawnFreeze()">SPAWN: ON</button>
+    <button id="btn-move-pause" class="sbtn" style="background:#2a2a2a;color:#aaa;border:1px solid #555;" onclick="toggleMovePause()">MOVE: ON</button>
+    <button id="btn-turret-freeze" class="sbtn" style="background:#2a2a2a;color:#aaa;border:1px solid #555;" onclick="toggleTurretFreeze()">CANNONS: ON</button>
   </div>
+  <p id="how">Click a unit to send it in. Knock out the other base to win. The keys 1 and 2 send a giant.</p>
 </div>
 
-<script>
-// ── Sushi ID: this game's board on sushigamelab.com ─────────────────────────
-// Everything here is optional. Anywhere else, or when the account service is
-// down, nothing is sent, nothing is shown and the game plays as always.
-// How it works: api/README.md in the sushigamelab repository, "For games".
-const sushiBoard = (() => {
-  const GAME = 'army-sim', BOARD = 'wins', TOO_SHORT = 10000;   // the board refuses rounds under 10 seconds
-  const SITTING = true;      // true: one run can span several rounds, so short rounds are not lost
-  const label = n => [`${n} ${n === 1 ? 'win' : 'wins'}`, `赢了 ${n} 场`];          // the score in words: [English, Chinese]
-  const place = () => document.getElementById('overlay');
-  let run = null, readyAt = Infinity, screen = 0, best = 0, waiting = false;
-
-  if (/^(sushigamelab\.com|localhost|127\.0\.0\.1)$/.test(location.hostname))
-    document.head.append(Object.assign(document.createElement('script'), { src: '/account.js', onload() { if (waiting) open(); } }));
-
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.style.cssText = 'display:none;pointer-events:auto;border:0;border-radius:8px;padding:11px 20px;font:bold 15px/1.3 system-ui,sans-serif;letter-spacing:0;text-transform:none;width:auto;margin:16px auto 0';
-  button.onmousedown = event => event.preventDefault();   // keeps the focus off it: Space belongs to the game
-  button.onclick = () => window.SushiID?.open('claim');
-
-  function show(value, { held, weekRank }) {
-    const zh = window.SushiID.lang === 'zh' ? 1 : 0;
-    // With an account the rank is that of the player's best, which may not be this round.
-    const rank = !weekRank ? '' : held ? [` · #${weekRank} this week`, ` · 本周第 ${weekRank} 名`][zh] : [` · you are #${weekRank} this week`, ` · 你现在是本周第 ${weekRank} 名`][zh];
-    button.textContent = label(value)[zh] + rank + (held ? [' — put it on the board', '，点这里上榜'][zh] : '');
-    button.disabled = !held;
-    button.style.background = held ? '#f0c040' : '#1f3b2a';
-    button.style.color = held ? '#111' : '#9fe8b8';
-    button.style.cursor = held ? 'pointer' : 'default';
-    button.style.display = 'block';
-    place().append(button);
-  }
-  function hide() { screen++; button.style.display = 'none'; }
-
-  function open() {               // begins a run; in a sitting, only when none is going
-    if (SITTING && run) return;
-    readyAt = Infinity;
-    waiting = !window.SushiID;    // the round began before the script was there: open() again then
-    if (waiting) return;
-    const mine = run = window.SushiID.startRun(GAME, BOARD);
-    mine.then(() => { if (run === mine) readyAt = performance.now(); });
-  }
-  async function finish(value) {
-    if (SITTING) value = best = Math.max(best, value);
-    if (!run || value < 1) return;
-    const mine = run, now = screen, left = readyAt + TOO_SHORT - performance.now();
-    if (left > 0) {               // in a sitting: try again if the player is still looking at the result by then
-      if (SITTING && left < TOO_SHORT * 2) setTimeout(() => { if (now === screen) finish(value); }, left + 50);
-      return;
-    }
-    run = null;
-    const result = await window.SushiID.finishRun(mine, value);
-    if (!result.ok) return;
-    if (best === value) best = 0;
-    if (now === screen) show(value, result);
-  }
-  window.addEventListener('sgl:claimed', hide);
-
-  // Wins in one sitting. They start over when somebody else signs in.
-  let wins = 0, player = null;
-  window.addEventListener('sgl:authchange', ({ detail }) => {
-    if (detail && player && detail.id !== player) wins = best = 0;
-    if (detail) player = detail.id;
-  });
-  const win = () => finish(++wins);
-  const zero = () => { wins = best = 0; hide(); };
-
-  return { start() { hide(); open(); }, open, finish, hide, win, zero };
-})();
-</script>
 <script>
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
 const W = canvas.width, H = canvas.height;
+// drawn twice as fine, so that it stays sharp when it is shown bigger
+canvas.width = W * 2; canvas.height = H * 2; ctx.scale(2, 2);
 
 const BASE_HP = 10000;
 const AIRSTRIKE_HP = 500;
@@ -2139,10 +2080,15 @@ function makePityTimers() {
 // Units the player sent to each side this battle. Your side is the one you sent more to;
 // a battle that was only watched has no side, and does not count as a win.
 let sent = [0, 0];
+// The board counts wins in one sitting. Somebody else signs in: they start at none.
+let wins = 0, player = null;
+addEventListener('sgl:authchange', ({ detail }) => { if (detail && player && detail.id !== player) wins = 0; player = detail?.id || player; });
+// The armies fight from the start. It becomes your battle with the first unit you send.
+let mine = false;
+function begin() { if (!mine) { mine = true; window.Sushi?.play(); } }
 function startGame() {
   document.getElementById('overlay').style.display = 'none';
   sent = [0, 0];
-  sushiBoard.hide();
   // Reset toggle buttons to their default ON state
   const btnSpawn = document.getElementById('btn-spawn-freeze');
   if (btnSpawn) { btnSpawn.textContent = 'SPAWN: ON'; btnSpawn.style.color = '#aaa'; btnSpawn.style.borderColor = '#555'; }
@@ -2195,7 +2141,7 @@ function tileToX(side, tiles) {
 
 let activeSide = 0;
 function sp(type) {
-  if (state && !state.over) { state.units.push(spawnUnit(activeSide, type)); sent[activeSide]++; sushiBoard.open(); }
+  if (state && !state.over) { state.units.push(spawnUnit(activeSide, type)); sent[activeSide]++; begin(); }
 }
 function toggleSpawnSide() {
   activeSide = activeSide === 0 ? 1 : 0;
@@ -3311,7 +3257,8 @@ function showWinner() {
   wt.style.color = state.winner === 0 ? '#4fc3f7' : '#ef9a9a';
   ws.textContent = `Battle lasted ${state.time.toFixed(1)}s`;
   ov.style.display = 'block';
-  if (sent[state.winner] > sent[1 - state.winner]) sushiBoard.win();
+  if (mine) window.Sushi?.over(sent[state.winner] > sent[1 - state.winner] ? { wins: ++wins } : {}, { into: ov });
+  mine = false;
 }
 
 // ── Draw ──────────────────────────────────────────────────────────────────────
@@ -3419,7 +3366,7 @@ function draw() {
 
     // "BEACON" label
     ctx.fillStyle = bc.owner === null ? '#aaa' : (bc.owner === 0 ? '#4fc3f7' : '#ef5350');
-    ctx.font = 'bold 8px Courier New';
+    ctx.font = 'bold 10px Courier New';
     ctx.textAlign = 'center';
     ctx.fillText(bc.owner === null ? 'BEACON' : (bc.owner === 0 ? 'LEFT SPAWN' : 'RIGHT SPAWN'), bx, by - 66);
   }
@@ -3688,7 +3635,7 @@ function drawUnit(u) {
   const scaledH = u.def.h * UNIT_SCALE;
   const labelY = u.y - scaledH - 8;
   ctx.save();
-  ctx.font = 'bold 7px Courier New';
+  ctx.font = 'bold 9px Courier New';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
   // Drop shadow
@@ -3723,11 +3670,12 @@ function loop(ts) {
 
 document.addEventListener('keydown', e => {
   if (!state || state.over) return;
-  if (e.key === '1' || e.key === '2') { sent[e.key - 1]++; sushiBoard.open(); }
+  if (e.key === '1' || e.key === '2') { sent[e.key - 1]++; begin(); }
   if (e.key === '1') state.units.push(spawnUnit(0, ['meteor','tankmech','heavytank','airhangar'][Math.floor(Math.random()*4)]));
   if (e.key === '2') state.units.push(spawnUnit(1, ['meteor','tankmech','heavytank','airhangar'][Math.floor(Math.random()*4)]));
 });
 
+for (const [type, { name }] of Object.entries(UNIT_DEFS)) document.getElementById('spbtn-' + type)?.setAttribute('title', name);
 startGame();
 lastTime = performance.now();
 requestAnimationFrame(loop);
