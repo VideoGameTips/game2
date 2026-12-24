@@ -3555,7 +3555,7 @@ const PUFFS = [['#fffbe0', '#ffd257', '#ff8a1f', 'rgba(214,70,10,0)'], ['#8d7f86
 });
 function drawNuke({ side, left }) {
   const age = BLAST - left, [from, to] = nukeZone(side), x = (from + to) / 2, foot = GROUND_Y + view.feet, grow = 1 - Math.exp(-age * 3), fade = Math.min(1, left / 1.1);
-  const top = (foot - high(6)) * 0.8, r = Math.min(74, top * 0.55);
+  const top = Math.min(230, (foot - high(6)) * 0.8), r = Math.min(100, top * 0.55);      // on a tall screen it does not grow into the sky for ever: the stem would come apart
   ctx.save();
   ctx.beginPath(); ctx.rect(side === 0 ? -20 : W / 2, -W, W / 2 + 20, 2 * W); ctx.clip();      // not a spark on the other half
   // the ground glows, and the wave runs over it
@@ -3726,7 +3726,7 @@ function drawNames() {
 
 function drawWords() {
   const { notice, paused } = state, { w, h, sharp } = view;
-  if (state.over || (!paused && !notice)) return;
+  if (state.over || (!paused && (!notice || !mine))) return;      // on the first screen the title is there
   ctx.save();
   ctx.setTransform(sharp, 0, 0, sharp, 0, 0);
   ctx.textAlign = 'center';
