@@ -1,9 +1,15 @@
 // The Chinese words of this game. Every text it shows is looked up here while the language of
 // sushigamelab.com is Chinese (docs/game-standard.md there). A line that is missing stays English.
 window.Sushi?.words({
-  'Army Sim': '小人大战', 'LEFT BASE': '左边基地', 'RIGHT BASE': '右边基地', 'Wave 1': '第 1 波', 'Units: {0}': '场上 {0} 个',
-  'Click a unit to send it in. Knock out the other base to win. The keys 1 and 2 send a giant.': '点一个兵种，就派一个上场。打掉对面的基地就赢。按 1 或 2，派一个大家伙。',
-  'LEFT': '派给左边', 'RIGHT': '派给右边', 'SPAWN: ON': '自动出兵：开', 'SPAWN: OFF': '自动出兵：关', 'MOVE: ON': '走动：开', 'MOVE: OFF': '走动：关', 'CANNONS: ON': '大炮：开', 'CANNONS: OFF': '大炮：关',
+  'Army Sim': '小人大战', 'LEFT BASE': '左边基地', 'RIGHT BASE': '右边基地', 'Units: {0}': '场上 {0} 个',
+  'Pick a side, then click units to send them in. Knock out the other base to win.': '先选帮哪边，再点兵种，派他们上场。打掉对面的基地就赢。',
+  'Keys: 1 and 2 send a giant, P pauses.': '按 1 或 2 派一个大家伙，按 P 暂停。',
+  'PAUSE': '暂停', 'GO ON': '继续', 'PAUSED': '暂停了', 'RESTART': '重来', 'SURE?': '真的重来？',
+  'THE FIELD IS FULL': '场上站满了', 'A GIANT FOR LEFT': '左边来了个大家伙！', 'A GIANT FOR RIGHT': '右边来了个大家伙！',
+  'LEFT CALLS AN AIRSTRIKE': '左边叫来空袭！', 'RIGHT CALLS AN AIRSTRIKE': '右边叫来空袭！',
+  'Your side won!': '你帮的这边赢了！', 'Your side lost. Try again!': '你帮的这边输了，再来！',
+  'You sent the same to both sides: no win this time.': '两边派得一样多，这局不算赢。',
+  'LEFT': '帮左边', 'RIGHT': '帮右边', 'SPAWN: ON': '自动出兵：开', 'SPAWN: OFF': '自动出兵：关', 'MOVE: ON': '走动：开', 'MOVE: OFF': '走动：关', 'CANNONS: ON': '大炮：开', 'CANNONS: OFF': '大炮：关',
   'BEACON': '据点', 'LEFT SPAWN': '左边占了', 'RIGHT SPAWN': '右边占了', 'AIRSTRIKE': '空袭', 'USED': '用过了',
   'LEFT WINS!': '左边赢了！', 'RIGHT WINS!': '右边赢了！', 'Battle lasted {0}s': '打了 {0} 秒', 'PLAY AGAIN': '再来一局',
 

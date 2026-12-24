@@ -22,26 +22,42 @@ h1 { display: grid; place-items: center; height: 48px; font-size: 1.4rem; letter
 #right-hp-bar { background: linear-gradient(90deg, #ef9a9a, #c62828); float: right; }
 #status { text-align: center; font-size: 0.85rem; color: #ccc; min-width: 5.5em; }
 canvas { border: 2px solid #444; border-radius: 4px; display: block; width: var(--field); height: auto; }
+#field { position: relative; }
 #controls { margin: 8px 0; width: var(--field); }
-#how { margin: 7px 2px 0; font: 14px/1.5 system-ui, sans-serif; color: #bbb; }
+/* a phone held upright: the battle stays in sight while you scroll through the units */
+@media (max-width: 640px) and (orientation: portrait) { body { justify-content: flex-start; } #field { position: sticky; z-index: 1; top: var(--sushi-bar, 0px); background: #1a1a2e; padding: 2px 0 4px; } #field #overlay { top: 4px; transform: translateX(-50%); } }
+/* a phone held sideways: the battle on the left, the units on the right */
+@media (max-height: 500px) and (orientation: landscape) {
+  body { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 0 10px; height: 100vh; min-height: 0; overflow: hidden; padding: 50px 10px 0; --field: min(62vw, (100vh - 112px) * 800 / 340); }
+  h1 { display: none; }
+  #ui, #field { grid-column: 1; }
+  #controls { grid-column: 2; grid-row: 1 / 4; width: auto; height: calc(100vh - 50px); margin: 0; padding-bottom: 12px; overflow-y: auto; }
+}
+#how { margin: 5px 2px 6px; font: 14px/1.5 system-ui, sans-serif; color: #bbb; }
 .spawn-row { display: flex; gap: 4px; align-items: center; margin-bottom: 3px; flex-wrap: wrap; }
-.spawn-label { font-size: 0.6rem; color: #888; width: 18px; text-align: right; margin-right: 2px; flex-shrink: 0; }
-.sbtn { border: none; border-radius: 3px; cursor: pointer; font-family: 'Courier New', monospace; font-size: 12px; font-weight: bold; padding: 4px 7px; line-height: 1.4; touch-action: manipulation; }
-@media (pointer: coarse) { .sbtn { padding: 8px 9px; font-size: 13px; } .spawn-row { gap: 6px; } }
-.sbtn-l { background: #1a3a6b; color: #90caf9; }
-.sbtn-l:hover { background: #1565c0; }
-.sbtn-r { background: #6b1a1a; color: #ef9a9a; }
-.sbtn-r:hover { background: #c62828; }
-.sbtn-boss-l { background: #1b3a6b; color: #80d8ff; border: 1px solid #29b6f6; }
-.sbtn-boss-r { background: #6b1a1a; color: #ffcc80; border: 1px solid #ff9800; }
+.gap { width: 8px; }
+.sbtn, .cbtn { border: 1px solid transparent; border-radius: 4px; cursor: pointer; font-family: 'Courier New', monospace; font-size: 13px; font-weight: bold; padding: 3px 7px; line-height: 1.4; touch-action: manipulation; }
+/* the units wear the colour of the side they are sent to */
+.sbtn { background: #1a3a6b; color: #bbdefb; }
+.sbtn:hover { background: #1565c0; }
+.sbtn.boss { border-color: #f0c040; }
+[data-side="1"] .sbtn { background: #6b1a1a; color: #ffcdd2; }
+[data-side="1"] .sbtn:hover { background: #c62828; }
+.sbtn:active, .cbtn:active { transform: translateY(1px); }
+.cbtn { background: #2a2a3a; color: #ccc; border-color: #555; }
+.cbtn:hover { background: #3a3a4e; }
+.cbtn.off { color: #ff8a80; border-color: #ff5252; }
+[data-side="0"] #btn-left { background: #1565c0; color: #fff; border-color: #90caf9; }
+[data-side="1"] #btn-right { background: #c62828; color: #fff; border-color: #ef9a9a; }
+@media (pointer: coarse) { .sbtn, .cbtn { min-width: 44px; min-height: 40px; padding: 6px 9px; font-size: 14px; } .spawn-row { gap: 6px; } .keys { display: none; } }
 #overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.85); border: 2px solid #f0c040; border-radius: 12px; padding: min(32px, 6vw) min(48px, 5vw); text-align: center; display: none; width: max-content; max-width: 100%; }
 #sushi-ticket { margin-top: 20px; }
 #overlay h2 { font-size: min(2rem, 7vw); color: #f0c040; margin-bottom: 12px; }
-#overlay p { color: #ccc; margin-bottom: 20px; }
+#overlay p { color: #ccc; margin-bottom: 14px; }
+#overlay p:empty { display: none; }
+#overlay-side { font-weight: bold; }
 #restart-btn { background: #f0c040; color: #111; border: none; padding: 10px 28px; font-size: 1rem; border-radius: 6px; cursor: pointer; font-family: inherit; font-weight: bold; letter-spacing: 1px; }
 #restart-btn:hover { background: #ffe082; }
-.airstrike-flash { animation: flash 0.4s; }
-@keyframes flash { 0%,100%{opacity:1} 50%{opacity:0.2} }
 </style>
 </head>
 <body>
@@ -50,26 +66,38 @@ canvas { border: 2px solid #444; border-radius: 4px; display: block; width: var(
   <div class="base-info" style="text-align:left">
     <h2 style="color:#4fc3f7">LEFT BASE</h2>
     <div class="hp-bar-wrap"><div class="hp-bar" id="left-hp-bar" style="width:100%"></div></div>
-    <span id="left-hp-text" style="font-size:0.75rem;color:#aaa">10000 / 10000</span>
+    <span id="left-hp-text" style="font-size:13px;color:#bbb">10000 / 10000</span>
   </div>
-  <div id="status">Wave 1</div>
+  <div id="status">Units: 2</div>
   <div class="base-info" style="text-align:right">
     <h2 style="color:#ef9a9a">RIGHT BASE</h2>
     <div class="hp-bar-wrap"><div class="hp-bar" id="right-hp-bar" style="width:100%"></div></div>
-    <span id="right-hp-text" style="font-size:0.75rem;color:#aaa">10000 / 10000</span>
+    <span id="right-hp-text" style="font-size:13px;color:#bbb">10000 / 10000</span>
   </div>
 </div>
-<div style="position:relative">
+<div id="field">
   <canvas id="canvas" width="800" height="340"></canvas>
   <div id="overlay">
     <h2 id="winner-text"></h2>
+    <p id="overlay-side"></p>
     <p id="overlay-sub"></p>
     <button id="restart-btn" onclick="startGame(); begin()">PLAY AGAIN</button>
   </div>
 </div>
-<div id="controls">
-  <div class="spawn-row">
-    <button class="sbtn" id="btn-side" onclick="toggleSpawnSide()" style="background:#1565c0;color:#fff;border:1px solid #42a5f5;">LEFT</button>
+<div id="controls" data-side="0">
+  <div class="spawn-row" id="commands">
+    <button class="cbtn" id="btn-left" onclick="setSide(0)">LEFT</button>
+    <button class="cbtn" id="btn-right" onclick="setSide(1)">RIGHT</button>
+    <span class="gap"></span>
+    <button class="cbtn" id="btn-pause" onclick="togglePause()">PAUSE</button>
+    <button class="cbtn" id="btn-restart" onclick="restart()">RESTART</button>
+    <span class="gap"></span>
+    <button class="cbtn" id="btn-spawn-freeze" onclick="toggleSpawnFreeze()">SPAWN: ON</button>
+    <button class="cbtn" id="btn-move-pause" onclick="toggleMovePause()">MOVE: ON</button>
+    <button class="cbtn" id="btn-turret-freeze" onclick="toggleTurretFreeze()">CANNONS: ON</button>
+  </div>
+  <p id="how"><span>Pick a side, then click units to send them in. Knock out the other base to win.</span> <span class="keys">Keys: 1 and 2 send a giant, P pauses.</span></p>
+  <div class="spawn-row" id="units">
     <button class="sbtn" id="spbtn-riot"       onclick="sp('riot')">RIOT</button>
     <button class="sbtn" id="spbtn-pistol"     onclick="sp('pistol')">PSTL</button>
     <button class="sbtn" id="spbtn-shotgun"    onclick="sp('shotgun')">SHTG</button>
@@ -124,18 +152,12 @@ canvas { border: 2px solid #444; border-radius: 4px; display: block; width: var(
     <button class="sbtn" id="spbtn-flak"        onclick="sp('flak')">FLAK</button>
     <button class="sbtn" id="spbtn-adaptbot"    onclick="sp('adaptbot')">ADPT</button>
     <button class="sbtn" id="spbtn-shockwave"   onclick="sp('shockwave')">SHWK</button>
-    <span style="width:6px"></span>
-    <button class="sbtn sbtn-boss-l" id="spbtn-meteor"    onclick="sp('meteor')">METR</button>
-    <button class="sbtn sbtn-boss-l" id="spbtn-tankmech"  onclick="sp('tankmech')">MECH</button>
-    <button class="sbtn sbtn-boss-l" id="spbtn-heavytank" onclick="sp('heavytank')">HTNK</button>
-    <button class="sbtn sbtn-boss-l" id="spbtn-airhangar" onclick="sp('airhangar')">AHGR</button>
+    <span class="gap"></span>
+    <button class="sbtn boss" id="spbtn-meteor"    onclick="sp('meteor')">METR</button>
+    <button class="sbtn boss" id="spbtn-tankmech"  onclick="sp('tankmech')">MECH</button>
+    <button class="sbtn boss" id="spbtn-heavytank" onclick="sp('heavytank')">HTNK</button>
+    <button class="sbtn boss" id="spbtn-airhangar" onclick="sp('airhangar')">AHGR</button>
   </div>
-  <div class="spawn-row" style="margin-top:4px;gap:5px;">
-    <button id="btn-spawn-freeze" class="sbtn" style="background:#2a2a2a;color:#aaa;border:1px solid #555;" onclick="toggleSpawnFreeze()">SPAWN: ON</button>
-    <button id="btn-move-pause" class="sbtn" style="background:#2a2a2a;color:#aaa;border:1px solid #555;" onclick="toggleMovePause()">MOVE: ON</button>
-    <button id="btn-turret-freeze" class="sbtn" style="background:#2a2a2a;color:#aaa;border:1px solid #555;" onclick="toggleTurretFreeze()">CANNONS: ON</button>
-  </div>
-  <p id="how">Click a unit to send it in. Knock out the other base to win. The keys 1 and 2 send a giant.</p>
 </div>
 
 <script>
@@ -172,37 +194,6 @@ function drawBall(ctx, color) {
   ctx.beginPath();
   ctx.arc(-4, -BR - 4, BR * 0.3, 0, Math.PI * 2);
   ctx.fill();
-}
-
-function drawBody(ctx, bodyColor, helmetColor) {
-  // Legs
-  ctx.fillStyle = '#37474f';
-  ctx.fillRect(-6, -16, 5, 16);
-  ctx.fillRect( 1, -16, 5, 16);
-  // Boots
-  ctx.fillStyle = '#111';
-  ctx.fillRect(-7, -5, 6, 5);
-  ctx.fillRect( 1, -5, 6, 5);
-  // Torso / vest
-  ctx.fillStyle = bodyColor;
-  ctx.fillRect(-8, -34, 16, 18);
-  // Arm (left – behind weapon)
-  ctx.fillStyle = '#ffcc80';
-  ctx.fillRect(-9, -32, 5, 12);
-  // Neck
-  ctx.fillStyle = '#ffcc80';
-  ctx.fillRect(-3, -38, 6, 5);
-  // Head
-  ctx.fillStyle = '#ffcc80';
-  ctx.fillRect(-6, -50, 12, 13);
-  // Helmet shell
-  ctx.fillStyle = helmetColor;
-  ctx.fillRect(-7, -52, 14, 9);
-  // Helmet brim
-  ctx.fillRect(-8, -44, 16, 3);
-  // Eyes (right side = front, positive x)
-  ctx.fillStyle = '#222';
-  ctx.fillRect(1, -46, 3, 3);
 }
 
 const UNIT_DEFS = {
@@ -2084,13 +2075,11 @@ function begin() { if (!mine) { mine = true; window.Sushi?.play(); } }
 function startGame() {
   document.getElementById('overlay').style.display = 'none';
   sent = [0, 0];
-  // Reset toggle buttons to their default ON state
-  const btnSpawn = document.getElementById('btn-spawn-freeze');
-  if (btnSpawn) { btnSpawn.textContent = 'SPAWN: ON'; btnSpawn.style.color = '#aaa'; btnSpawn.style.borderColor = '#555'; }
-  const btnMove = document.getElementById('btn-move-pause');
-  if (btnMove) { btnMove.textContent = 'MOVE: ON'; btnMove.style.color = '#aaa'; btnMove.style.borderColor = '#555'; }
-  const btnTurret = document.getElementById('btn-turret-freeze');
-  if (btnTurret) { btnTurret.textContent = 'CANNONS: ON'; btnTurret.style.color = '#aaa'; btnTurret.style.borderColor = '#555'; }
+  setSwitch('btn-spawn-freeze', 'SPAWN', true);
+  setSwitch('btn-move-pause', 'MOVE', true);
+  setSwitch('btn-turret-freeze', 'CANNONS', true);
+  document.getElementById('btn-pause').textContent = 'PAUSE';
+  stopAsking();
   state = {
     bases: [mkBase(0), mkBase(1)],
     units: [],
@@ -2106,6 +2095,8 @@ function startGame() {
     spawnFrozen: false,
     movePaused: false,
     turretFrozen: false,
+    paused: false,
+    notice: null,
     flames: [],
     barriers: [],
     beacon: {
@@ -2115,7 +2106,6 @@ function startGame() {
       radius: 55,    // capture zone px
       captureRate: 0.18, // per second per unit (5-6s solo capture)
     },
-    wave: 1,
     time: 0,
     over: false,
     winner: -1,
@@ -2129,50 +2119,57 @@ function startGame() {
 // ── Physics helpers ───────────────────────────────────────────────────────────
 // Convert tile-range to pixels: 1 tile = 40px
 const TILE = 40;
-function tileToX(side, tiles) {
-  if (side === 0) return 80 + tiles * TILE;
-  return W - 80 - tiles * TILE;
-}
+
+// More than this on one side is only a slow heap
+const MOST = 200;
+const full = side => state.units.filter(u => u.side === side).length >= MOST;
+const GIANTS = ['meteor', 'tankmech', 'heavytank', 'airhangar'];
+const giant = () => GIANTS[Math.floor(Math.random() * GIANTS.length)];
 
 let activeSide = 0;
-function sp(type) {
-  if (state && !state.over) { state.units.push(spawnUnit(activeSide, type)); sent[activeSide]++; begin(); }
+function send(side, type) {
+  if (!state || state.over) return;
+  if (full(side)) return tell('THE FIELD IS FULL', side);
+  state.units.push(spawnUnit(side, type)); sent[side]++; begin();
 }
-function toggleSpawnSide() {
-  activeSide = activeSide === 0 ? 1 : 0;
-  const btn = document.getElementById('btn-side');
-  if (activeSide === 0) {
-    btn.textContent = 'LEFT'; btn.style.background = '#1565c0'; btn.style.borderColor = '#42a5f5';
-  } else {
-    btn.textContent = 'RIGHT'; btn.style.background = '#c62828'; btn.style.borderColor = '#ef5350';
+function sp(type) { send(activeSide, type); }
+// Big words over the field for a moment
+function tell(text, side) { state.notice = { text, side, left: 2 }; }
+function setSide(side) {
+  activeSide = side;
+  document.getElementById('controls').dataset.side = side;
+}
+
+function setSwitch(id, name, on) {
+  const btn = document.getElementById(id);
+  btn.textContent = `${name}: ${on ? 'ON' : 'OFF'}`;
+  btn.classList.toggle('off', !on);
+}
+function toggleSpawnFreeze() { state.spawnFrozen = !state.spawnFrozen; setSwitch('btn-spawn-freeze', 'SPAWN', !state.spawnFrozen); }
+function toggleMovePause() { state.movePaused = !state.movePaused; setSwitch('btn-move-pause', 'MOVE', !state.movePaused); }
+function toggleTurretFreeze() { state.turretFrozen = !state.turretFrozen; setSwitch('btn-turret-freeze', 'CANNONS', !state.turretFrozen); }
+
+function togglePause() {
+  if (state.over) return;
+  state.paused = !state.paused;
+  document.getElementById('btn-pause').textContent = state.paused ? 'GO ON' : 'PAUSE';
+}
+// A battle of ten minutes is not thrown away by one wrong click: the button asks once
+let asking = 0;
+function restart() {
+  const btn = document.getElementById('btn-restart');
+  if (mine && !asking) {
+    btn.textContent = 'SURE?'; btn.classList.add('off');
+    asking = setTimeout(stopAsking, 3000);
+    return;
   }
+  if (mine) { mine = false; window.Sushi?.over(); }
+  startGame();
 }
-
-function toggleSpawnFreeze() {
-  if (!state) return;
-  state.spawnFrozen = !state.spawnFrozen;
-  const btn = document.getElementById('btn-spawn-freeze');
-  btn.textContent = state.spawnFrozen ? 'SPAWN: OFF' : 'SPAWN: ON';
-  btn.style.color = state.spawnFrozen ? '#ff6b6b' : '#aaa';
-  btn.style.borderColor = state.spawnFrozen ? '#ff4444' : '#555';
-}
-
-function toggleMovePause() {
-  if (!state) return;
-  state.movePaused = !state.movePaused;
-  const btn = document.getElementById('btn-move-pause');
-  btn.textContent = state.movePaused ? 'MOVE: OFF' : 'MOVE: ON';
-  btn.style.color = state.movePaused ? '#ff6b6b' : '#aaa';
-  btn.style.borderColor = state.movePaused ? '#ff4444' : '#555';
-}
-
-function toggleTurretFreeze() {
-  if (!state) return;
-  state.turretFrozen = !state.turretFrozen;
-  const btn = document.getElementById('btn-turret-freeze');
-  btn.textContent = state.turretFrozen ? 'CANNONS: OFF' : 'CANNONS: ON';
-  btn.style.color = state.turretFrozen ? '#ff6b6b' : '#aaa';
-  btn.style.borderColor = state.turretFrozen ? '#ff4444' : '#555';
+function stopAsking() {
+  clearTimeout(asking); asking = 0;
+  const btn = document.getElementById('btn-restart');
+  btn.textContent = 'RESTART'; btn.classList.remove('off');
 }
 
 function spawnUnit(side, key) {
@@ -2224,19 +2221,9 @@ function spawnUnit(side, key) {
   };
 }
 
-function spawnTruck(side) {
-  const u = spawnUnit(side, 'truck');
-  return u;
-}
-
 // ── Combat helpers ────────────────────────────────────────────────────────────
 function calcDamage(def, targetDef, dist, targetSide, attackerSide) {
   let dmg = def.dmg;
-  // Shotgun falloff
-  if (def.dmgFar !== undefined) {
-    const t = Math.min(1, (dist - 1) / Math.max(1, def.range - 1));
-    dmg = def.dmg + (def.dmgFar - def.dmg) * t;
-  }
   // Armor
   if (targetDef && targetDef.armor) {
     let reduction = targetDef.armor;
@@ -2262,7 +2249,8 @@ function spawnBlood(x, y) {
   }
 }
 function spawnExplosion(x, y) {
-  for (let i = 0; i < 16; i++) {
+  const sparks = state.particles.length > 1500 ? 2 : 16;
+  for (let i = 0; i < sparks; i++) {
     const ang = Math.random() * Math.PI * 2;
     const spd = 60 + Math.random() * 120;
     state.particles.push({
@@ -2292,26 +2280,6 @@ function spawnProjectile(from, toUnit, dmg, def) {
     groundProjectile: !(def.isFlying || def.isAntiAir),
     trackTarget: !!(def.isAntiAir || def.isTower),
   });
-}
-
-function spawnClusterBombs(p) {
-  const count = p.def.clusterBombs || 6;
-  spawnExplosion(p.x, p.y); // main shell explosion only
-  const splashPx = p.def.clusterSplashR * 0.5 * TILE * UNIT_SCALE;
-  for (let i = 0; i < count; i++) {
-    const ang = (i / count) * Math.PI * 2;
-    const dist = (0.8 + Math.random() * 0.6) * p.def.clusterSplashR * TILE * UNIT_SCALE;
-    const tx = p.x + Math.cos(ang) * dist;
-    const ty = Math.min(p.y + Math.sin(ang) * dist, GROUND_Y);
-    // Small flash particle instead of full explosion
-    state.particles.push({ type: 'muzzle', x: tx, y: ty, life: 0.2, maxLife: 0.2, side: p.side });
-    // Deal damage
-    for (const u of state.units) {
-      if (u.side === p.side || u.hp <= 0) continue;
-      const d = Math.hypot(u.x - tx, u.y - ty);
-      if (d <= splashPx) damageUnit(u, (p.def.clusterDmg || 40) * (1 - d / splashPx), true);
-    }
-  }
 }
 
 function spawnClusterShell(from, tx, ty) {
@@ -2448,6 +2416,7 @@ function advance(ts) {
   let passed = Math.max(0, Math.min((ts - lastTime) / 1000, 0.05));
   lastTime = ts;
   if (Math.abs(passed - STEP) < 0.002) passed = STEP;   // a 60 Hz screen: exactly one step a picture
+  if (state.paused) return;
   owed += passed;
   for (; owed > STEP - 1e-6; owed -= STEP) update(STEP);
 }
@@ -2456,6 +2425,7 @@ function update(dt) {
   if (!state || state.over) return;
   state.time += dt;
   if (state.airstrikeFlash > 0) state.airstrikeFlash -= dt;
+  if (state.notice && (state.notice.left -= dt) <= 0) state.notice = null;
 
   // Spawn regular units — interval ramps from 40s at t=0 down to 6s at t=180s
   const rampT = Math.min(state.time / 180, 1); // 0 → 1 over 3 minutes
@@ -2469,7 +2439,7 @@ function update(dt) {
       if (state.beacon.owner === sp.side) {
         nu.x = state.beacon.x + (sp.side === 0 ? -10 : 10);
       }
-      state.units.push(nu);
+      if (!full(sp.side)) state.units.push(nu);
     }
   }
   }
@@ -2483,7 +2453,7 @@ function update(dt) {
       if (pt.timer <= 0) {
         pt.timer = pt.interval * pityScale;
         const unitTier = UNIT_DEFS[pt.type] ? (UNIT_DEFS[pt.type].tier || 0) : 0;
-        if (unitTier <= unlockedTier(s)) {
+        if (unitTier <= unlockedTier(s) && !full(s)) {
           state.units.push(spawnUnit(s, pt.type));
         }
       }
@@ -2623,7 +2593,7 @@ function update(dt) {
       u.swarmTimer -= dt;
       if (u.swarmTimer <= 0) {
         u.swarmTimer = 5;
-        for (let d = 0; d < 4; d++) {
+        for (let d = 0; d < 4 && !full(u.side); d++) {
           const drone = spawnUnit(u.side, 'minidrone');
           drone.x = u.x + (Math.random() - 0.5) * 20;
           state.units.push(drone);
@@ -2891,7 +2861,7 @@ function update(dt) {
       u.truckTimer -= dt;
       if (u.truckTimer <= 0) {
         u.truckTimer = 5;
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 3 && !full(u.side); i++) {
           const p = spawnUnit(u.side, 'pistol');
           p.x = u.x + (i - 1) * 8;
           state.units.push(p);
@@ -3103,14 +3073,12 @@ function update(dt) {
           const d = Math.hypot(u.x - p.x, u.y - p.y);
           if (d <= splashPx) damageUnit(u, (p.def.splashDmg || p.dmg * 0.5) * (1 - d / splashPx), true);
         }
-        if (p.type === 'clusterarty' && !p.isClusterBomb) spawnClusterBombs(p);
         if (p.type === 'napalm') spawnNapalmZone(p);
       } else {
         spawnBlood(p.x, p.y);
       }
     } else if (reachedDest) {
       p.done = true;
-      if (p.type === 'clusterarty' && !p.isClusterBomb) spawnClusterBombs(p);
       if (p.type === 'napalm') spawnNapalmZone(p);
     }
   }
@@ -3163,11 +3131,13 @@ function update(dt) {
     const hpLost = BASE_HP - state.bases[side].hp;
     if (killsSuffered >= state.bossKillThreshold[side]) {
       state.bossKillThreshold[side] += 1000;
-      state.units.push(spawnUnit(side, ['meteor','tankmech','heavytank','airhangar'][Math.floor(Math.random()*4)]));
+      state.units.push(spawnUnit(side, giant()));
+      tell(side === 0 ? 'A GIANT FOR LEFT' : 'A GIANT FOR RIGHT', side);
     }
     if (hpLost >= state.bossHpThreshold[side]) {
       state.bossHpThreshold[side] += 5000;
-      state.units.push(spawnUnit(side, ['meteor','tankmech','heavytank','airhangar'][Math.floor(Math.random()*4)]));
+      state.units.push(spawnUnit(side, giant()));
+      tell(side === 0 ? 'A GIANT FOR LEFT' : 'A GIANT FOR RIGHT', side);
     }
   }
 
@@ -3210,6 +3180,7 @@ function triggerAirstrike(side) {
     }
   }
   state.airstrikeFlash = 0.5;
+  tell(side === 0 ? 'LEFT CALLS AN AIRSTRIKE' : 'RIGHT CALLS AN AIRSTRIKE', side);
 }
 
 const shown = {};
@@ -3235,6 +3206,8 @@ function showWinner() {
   wt.textContent = state.winner === 0 ? 'LEFT WINS!' : 'RIGHT WINS!';
   wt.style.color = state.winner === 0 ? '#4fc3f7' : '#ef9a9a';
   ws.textContent = `Battle lasted ${state.time.toFixed(1)}s`;
+  const helped = Math.sign(sent[state.winner] - sent[1 - state.winner]);
+  document.getElementById('overlay-side').textContent = !mine ? '' : helped > 0 ? 'Your side won!' : helped < 0 ? 'Your side lost. Try again!' : 'You sent the same to both sides: no win this time.';
   ov.style.display = 'block';
   if (mine) window.Sushi?.over(sent[state.winner] > sent[1 - state.winner] ? { wins: ++wins } : {}, { into: ov });
   mine = false;
@@ -3367,7 +3340,7 @@ function draw() {
 
     // "BEACON" label
     ctx.fillStyle = bc.owner === null ? '#aaa' : (bc.owner === 0 ? '#4fc3f7' : '#ef5350');
-    ctx.font = 'bold 10px Courier New';
+    ctx.font = `bold ${namePx}px Courier New, monospace`;
     ctx.textAlign = 'center';
     ctx.fillText(bc.owner === null ? 'BEACON' : (bc.owner === 0 ? 'LEFT SPAWN' : 'RIGHT SPAWN'), bx, by - 66);
   }
@@ -3517,6 +3490,9 @@ function draw() {
     }
     ctx.restore();
   }
+
+  drawNames();
+  drawWords();
 }
 
 function drawBase(base) {
@@ -3578,15 +3554,11 @@ function drawBase(base) {
   ctx.stroke();
 
   // Airstrike indicator
-  if (!base.airstrikeUsed && base.hp <= AIRSTRIKE_HP * 3) {
-    ctx.fillStyle = base.hp <= AIRSTRIKE_HP ? '#f44336' : '#ff9800';
-    ctx.font = 'bold 9px Courier New';
-    ctx.fillText('AIRSTRIKE', bx, by - 32);
-  }
-  if (base.airstrikeUsed) {
-    ctx.fillStyle = '#555';
-    ctx.font = '9px Courier New';
-    ctx.fillText('USED', bx + 14, by - 32);
+  if (base.airstrikeUsed || base.hp <= AIRSTRIKE_HP * 3) {
+    ctx.fillStyle = base.airstrikeUsed ? '#90a4ae' : base.hp <= AIRSTRIKE_HP ? '#f44336' : '#ff9800';
+    ctx.font = `bold ${namePx}px Courier New, monospace`;
+    ctx.textAlign = side === 0 ? 'left' : 'right';
+    ctx.fillText(base.airstrikeUsed ? 'USED' : 'AIRSTRIKE', side === 0 ? 4 : W - 4, by - 32);
   }
 }
 
@@ -3610,25 +3582,10 @@ function drawUnit(u) {
   u.def.draw(ctx, u);
   ctx.restore();
 
-  // ── Weapon label — tiny text above the unit (absolute coords) ──
-  const scaledH = u.def.h * UNIT_SCALE;
-  const labelY = u.y - scaledH - 8;
-  ctx.save();
-  ctx.font = 'bold 9px Courier New';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'bottom';
-  // Drop shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.85)';
-  ctx.fillText(u.def.label, u.x + 1, labelY + 1);
-  // Label color by side
-  ctx.fillStyle = u.side === 0 ? '#90caf9' : '#ef9a9a';
-  ctx.fillText(u.def.label, u.x, labelY);
-  ctx.restore();
-
   // ── HP bar (absolute coords) ──
   ctx.save();
   const bw = 24, bh = 4;
-  const bx = u.x - bw / 2, by = u.y - scaledH - 1;
+  const bx = u.x - bw / 2, by = u.y - u.def.h * UNIT_SCALE - 1;
   // Background border
   ctx.fillStyle = 'rgba(0,0,0,0.7)';
   ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
@@ -3640,6 +3597,54 @@ function drawUnit(u) {
   ctx.restore();
 }
 
+// The names above the units. They keep about the same size on every screen, and none is written over another:
+// a name moves up until there is room, and a crowd of the same kind gets one name.
+let namePx = 12;
+function fit() { namePx = Math.max(10, Math.min(22, 13 / (canvas.clientWidth / W || 1))); }
+addEventListener('resize', fit);
+function drawNames() {
+  const taken = [];
+  ctx.save();
+  ctx.font = `bold ${namePx}px Courier New, monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  for (const u of state.units) {
+    if (taken.length > 40) break;
+    const label = u.def.label, half = ctx.measureText(label).width / 2 + 2;
+    let y = u.y - u.def.h * UNIT_SCALE - 5, free = false;
+    const x = Math.max(half, Math.min(W - half, u.x));
+    for (let i = 0; i < 3 && !free; i++, y -= namePx) {
+      const hit = taken.filter(o => Math.abs(o.x - x) < o.half + half && Math.abs(o.y - y) < namePx);
+      if (hit.some(o => o.label === label && o.side === u.side)) break;
+      free = !hit.length;
+      if (free) break;
+    }
+    if (!free) continue;
+    taken.push({ x, y, half, label, side: u.side });
+    ctx.fillStyle = 'rgba(0,0,0,0.85)';
+    ctx.fillText(label, x + 1, y + 1);
+    ctx.fillStyle = u.side === 0 ? '#90caf9' : '#ef9a9a';
+    ctx.fillText(label, x, y);
+  }
+  ctx.restore();
+}
+
+function drawWords() {
+  const { notice, paused } = state;
+  if (state.over || (!paused && !notice)) return;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.font = `bold ${namePx * 2.1}px Courier New, monospace`;
+  if (paused) { ctx.fillStyle = 'rgba(10,14,30,0.55)'; ctx.fillRect(0, 0, W, H); }
+  else ctx.globalAlpha = Math.min(1, notice.left * 2);
+  ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+  ctx.fillStyle = paused ? '#f0c040' : notice.side === 0 ? '#90caf9' : '#ef9a9a';
+  const text = paused ? 'PAUSED' : notice.text;
+  ctx.strokeText(text, W / 2, 80);
+  ctx.fillText(text, W / 2, 80);
+  ctx.restore();
+}
+
 // ── Loop ──────────────────────────────────────────────────────────────────────
 function loop(ts) {
   advance(ts);
@@ -3648,14 +3653,15 @@ function loop(ts) {
 }
 
 document.addEventListener('keydown', e => {
-  if (!state || state.over) return;
-  if (e.key === '1' || e.key === '2') { sent[e.key - 1]++; begin(); }
-  if (e.key === '1') state.units.push(spawnUnit(0, ['meteor','tankmech','heavytank','airhangar'][Math.floor(Math.random()*4)]));
-  if (e.key === '2') state.units.push(spawnUnit(1, ['meteor','tankmech','heavytank','airhangar'][Math.floor(Math.random()*4)]));
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '1' || e.code === 'Digit1') send(0, giant());
+  else if (e.key === '2' || e.code === 'Digit2') send(1, giant());
+  else if (e.code === 'KeyP') togglePause();
 });
 
 for (const [type, { name }] of Object.entries(UNIT_DEFS)) document.getElementById('spbtn-' + type)?.setAttribute('title', name);
 startGame();
+fit();
 lastTime = performance.now();
 requestAnimationFrame(loop);
 </script>
