@@ -2510,10 +2510,11 @@ function update(dt) {
   }
 
   // Units AI
-  const armies = [[], []], recons = [[], []];
+  const armies = [[], []], ground = [[], []], air = [[], []], recons = [[], []];      // ground, air: whom one can aim at
   guards = [[], []];
   for (const u of state.units) {
     armies[u.side].push(u);
+    if (!u.def.isTower) (u.def.isFlying ? air : ground)[u.side].push(u);
     if (u.type === 'recon') recons[u.side].push(u);
     if (u.def.isShieldProjector || u.def.isFortifier) guards[u.side].push(u);
   }
@@ -2546,13 +2547,17 @@ function update(dt) {
 
     // Distance check — AA only aims at flying targets; Javelin at the strongest one in range
     let nearestEnemy = null, nearestDist = Infinity, bestHp = 0;
-    for (const e of enemies) {
-      if (!canAimAt(e)) continue;
-      const dist = Math.abs(e.x - u.x) / TILE;
-      if (u.def.isJavelin && dist <= reach) {
-        if (e.hp > bestHp) { bestHp = e.hp; nearestEnemy = e; }
-        nearestDist = Math.min(nearestDist, dist);
-      } else if (dist < nearestDist) { nearestDist = dist; nearestEnemy = e; }
+    const { x } = u, javelin = u.def.isJavelin;
+    for (let kind = u.def.isAntiAir ? 1 : 0; kind < (canTargetFlying ? 2 : 1); kind++) {
+      const list = (kind ? air : ground)[1 - u.side];
+      for (let i = 0; i < list.length; i++) {
+        const e = list[i], dist = Math.abs(e.x - x) / TILE;
+        if (dist >= nearestDist && !javelin || e.hp <= 0) continue;
+        if (javelin && dist <= reach) {
+          if (e.hp > bestHp) { bestHp = e.hp; nearestEnemy = e; }
+          nearestDist = Math.min(nearestDist, dist);
+        } else if (dist < nearestDist) { nearestDist = dist; nearestEnemy = e; }
+      }
     }
     const baseDistTiles = Math.abs(baseX - u.x) / TILE;
 
