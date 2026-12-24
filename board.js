@@ -177,7 +177,7 @@ function words(c, text, x, y, px, max, lines = 1) {
   c.font = `800 ${at}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
   rows.forEach((part, i) => c.fillText(part, x, y + (i - (rows.length - 1) / 2) * at * 1.06, max * 1.04));
 }
-const box = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
+const box = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); };      // an old iPad has no round corners
 // A board with everything that stands still, for a side and the faction that is open on it: painted once
 function plate(side, open) {
   return boards.plates[side * 9 + open] ??= (() => {
@@ -320,7 +320,7 @@ function drawBoards() {
   canvas.addEventListener('pointerleave', () => aims.fill(null));
   addEventListener('keydown', e => {
     const key = KEYS[e.code];
-    if (!key || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!key || e.ctrlKey || e.metaKey || e.altKey || !document.getElementById('list').hidden) return;
     e.preventDefault();
     if (e.repeat || held.has(e.code)) return;
     const [side, way] = key;

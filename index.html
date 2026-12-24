@@ -67,7 +67,7 @@ h1 { font-size: clamp(32px, 4vw, 60px); line-height: 1.15; font-weight: 900; let
 /* narrower: what one can set is below the battle, the two round buttons are where the bar of the site was */
 @media (max-width: 899px), (max-height: 500px) {
   body { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
-  #board { height: min(46px + 36vw, 56dvh); }
+  #board { height: min(46px + 36vw, 56vh); height: min(46px + 36vw, 56dvh); }      /* an old iPad knows no dvh */
   #controls { grid-area: 3 / 1; justify-self: stretch; width: auto; margin: 0; padding: 7px 10px; background: #0b1230; }
   #buttons { position: fixed; z-index: 3; top: 3px; right: 8px; }
   body:not(.playing) #buttons { display: none; }
@@ -88,7 +88,7 @@ h1 { font-size: clamp(32px, 4vw, 60px); line-height: 1.15; font-weight: 900; let
 }
 /* a phone: only the board of your side */
 @media (max-width: 699px), (max-height: 500px) {
-  #board { height: min(46px + 72vw, 56dvh); }
+  #board { height: min(46px + 72vw, 56vh); height: min(46px + 72vw, 56dvh); }
   #controls { grid-template-columns: minmax(0, 1fr) 52px; }
   #sides, #btn-more { display: grid; }
   #btn-more { place-items: center; border: 2px solid rgba(255,255,255,.2); border-radius: 12px; background: #1a2348; color: #b9c3ea; }
@@ -199,7 +199,7 @@ h1 { font-size: clamp(32px, 4vw, 60px); line-height: 1.15; font-weight: 900; let
   <button id="restart-btn" onclick="startGame(); begin()">PLAY AGAIN</button>
 </div>
 
-<script src="board.js?v=1225"></script>
+<script src="board.js?v=1226"></script>
 <script>
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
@@ -3798,9 +3798,9 @@ function loop(ts) {
 
 document.addEventListener('keydown', e => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!document.getElementById('list').hidden) { if (e.code === 'Escape') toggleList(); return; }
   if (BOSSES && /^Digit[12]$/.test(e.code)) { comeOut(e.code === 'Digit1' ? 0 : 1, giant(), 1); sent[e.code === 'Digit1' ? 0 : 1]++; begin(); }
   else if (e.code === 'KeyP') togglePause();
-  else if (e.code === 'Escape' && !document.getElementById('list').hidden) toggleList();
 });
 
 startGame();
