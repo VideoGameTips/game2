@@ -2404,17 +2404,18 @@ function spawnTurretProjectile(base, target, dmg) {
   });
 }
 
+let guards = [[], []];   // the Shield Projectors and Fortifiers of each side, found anew every step
 function damageUnit(u, dmg, isSplash = false) {
   if (u.shieldActive) return;
   if (isSplash && state) {
     // Shield Projector: allies within range take 70% less AoE damage
-    if (state.units.some(f => f.def.isShieldProjector && f.side === u.side && f.hp > 0 &&
+    if (guards[u.side].some(f => f.def.isShieldProjector && f.hp > 0 &&
         Math.hypot(f.x - u.x, f.y - u.y) <= f.def.range * TILE * UNIT_SCALE))
       dmg *= 0.30;
   }
   if (state) {
     // Fortifier aura: -15% all incoming damage to nearby allies
-    if (state.units.some(f => f.def.isFortifier && f.side === u.side && f.hp > 0 &&
+    if (guards[u.side].some(f => f.def.isFortifier && f.hp > 0 &&
         Math.hypot(f.x - u.x, f.y - u.y) <= f.def.range * TILE * UNIT_SCALE))
       dmg *= 0.85;
   }
@@ -2517,7 +2518,12 @@ function update(dt) {
 
   // Units AI
   const armies = [[], []], recons = [[], []];
-  for (const u of state.units) { armies[u.side].push(u); if (u.type === 'recon') recons[u.side].push(u); }
+  guards = [[], []];
+  for (const u of state.units) {
+    armies[u.side].push(u);
+    if (u.type === 'recon') recons[u.side].push(u);
+    if (u.def.isShieldProjector || u.def.isFortifier) guards[u.side].push(u);
+  }
   for (const u of state.units) {
     if (u.hp <= 0) continue;
     u.cooldown -= dt;
@@ -3206,13 +3212,20 @@ function triggerAirstrike(side) {
   state.airstrikeFlash = 0.5;
 }
 
+const shown = {};
+function show(id, what, value) {   // touches the page only when something changed
+  if (shown[id] === value) return;
+  shown[id] = value;
+  if (what === 'width') document.getElementById(id).style.width = value;
+  else document.getElementById(id).textContent = value;
+}
 function updateUI() {
-  const b0 = state.bases[0], b1 = state.bases[1];
-  document.getElementById('left-hp-bar').style.width = (b0.hp / b0.maxHp * 100) + '%';
-  document.getElementById('right-hp-bar').style.width = (b1.hp / b1.maxHp * 100) + '%';
-  document.getElementById('left-hp-text').textContent = `${Math.ceil(b0.hp)} / ${b0.maxHp}`;
-  document.getElementById('right-hp-text').textContent = `${Math.ceil(b1.hp)} / ${b1.maxHp}`;
-  document.getElementById('status').textContent = `Units: ${state.units.length}`;
+  ['left', 'right'].forEach((name, side) => {
+    const b = state.bases[side];
+    show(name + '-hp-bar', 'width', (b.hp / b.maxHp * 100) + '%');
+    show(name + '-hp-text', 'text', `${Math.ceil(b.hp)} / ${b.maxHp}`);
+  });
+  show('status', 'text', `Units: ${state.units.length}`);
 }
 
 function showWinner() {
@@ -3228,14 +3241,39 @@ function showWinner() {
 }
 
 // ── Draw ──────────────────────────────────────────────────────────────────────
+// Colours that run into each other are slow to make: once here, not for every shot and flame of every picture
+function shades(x0, y0, x1, y1, ...colors) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  colors.forEach((c, i) => g.addColorStop(i, c));
+  return g;
+}
+const SKY = shades(0, 0, 0, GROUND_Y, '#0d1b2a', '#1b3a5c');
+const GROUND = shades(0, GROUND_Y, 0, H, '#2d4a1e', '#1a2d10');
+const TRAILS = [4, 10].map(long => ['rgba(144,202,249,0.5)', 'rgba(255,138,128,0.5)'].map(c => shades(-long, 0, 0, 0, 'rgba(0,0,0,0)', c)));
+// One tongue of fire, 96 x 104, its foot at 48, 74
+const FLAME = document.createElement('canvas');
+{
+  FLAME.width = 192; FLAME.height = 208;
+  const f = FLAME.getContext('2d');
+  f.scale(2, 2); f.translate(48, 74);
+  const glow = f.createRadialGradient(0, 0, 0, 0, 0, 44);
+  glow.addColorStop(0, 'rgba(255,200,0,0.5)');
+  glow.addColorStop(1, 'rgba(255,60,0,0)');
+  f.fillStyle = glow;
+  f.beginPath(); f.ellipse(0, -4, 44, 25, 0, 0, Math.PI * 2); f.fill();
+  const fire = f.createRadialGradient(0, 0, 2, 0, -35, 32);
+  fire.addColorStop(0, 'rgba(255,255,180,1)');
+  fire.addColorStop(0.3, 'rgba(255,160,0,0.95)');
+  fire.addColorStop(0.7, 'rgba(255,50,0,0.75)');
+  fire.addColorStop(1, 'rgba(180,0,0,0)');
+  f.fillStyle = fire;
+  f.beginPath(); f.ellipse(0, -24.5, 25, 45, 0, 0, Math.PI * 2); f.fill();
+}
+
 function draw() {
   ctx.clearRect(0, 0, W, H);
 
-  // Sky gradient
-  const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-  sky.addColorStop(0, '#0d1b2a');
-  sky.addColorStop(1, '#1b3a5c');
-  ctx.fillStyle = sky;
+  ctx.fillStyle = SKY;
   ctx.fillRect(0, 0, W, GROUND_Y);
 
   // Airstrike flash
@@ -3245,10 +3283,7 @@ function draw() {
   }
 
   // Ground
-  const ground = ctx.createLinearGradient(0, GROUND_Y, 0, H);
-  ground.addColorStop(0, '#2d4a1e');
-  ground.addColorStop(1, '#1a2d10');
-  ctx.fillStyle = ground;
+  ctx.fillStyle = GROUND;
   ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
 
   // Ground line
@@ -3339,34 +3374,15 @@ function draw() {
 
   // Flames
   for (const f of state.flames) {
-    const alpha = f.life / f.maxLife;
     const t = state.time;
-    const tongues = 18;
+    const tongues = Math.max(4, Math.round(f.length / 7));
+    ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
     for (let i = 0; i < tongues; i++) {
-      const frac = i / tongues;
-      const xOff = f.dir === 1 ? frac * f.length : -frac * f.length;
-      const flicker = Math.sin(t * 22 + i * 1.8) * 0.5 + 0.5;
-      const h = 40 + flicker * 30;
-      const r = 18 + flicker * 14;
-      // Base glow layer
-      const glow = ctx.createRadialGradient(f.x + xOff, f.y, 0, f.x + xOff, f.y, r * 1.4);
-      glow.addColorStop(0, `rgba(255,200,0,${alpha * 0.5})`);
-      glow.addColorStop(1, `rgba(255,60,0,0)`);
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.ellipse(f.x + xOff, f.y - 4, r * 1.4, r * 0.8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Core flame tongue
-      const grad = ctx.createRadialGradient(f.x + xOff, f.y, 2, f.x + xOff, f.y - h * 0.5, r);
-      grad.addColorStop(0, `rgba(255,255,180,${alpha})`);
-      grad.addColorStop(0.3, `rgba(255,160,0,${alpha * 0.95})`);
-      grad.addColorStop(0.7, `rgba(255,50,0,${alpha * 0.75})`);
-      grad.addColorStop(1, `rgba(180,0,0,0)`);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.ellipse(f.x + xOff, f.y - h * 0.35, r * 0.8, h * 0.65, 0, 0, Math.PI * 2);
-      ctx.fill();
+      const x = f.x + f.dir * (i / tongues) * f.length;
+      const size = (40 + (Math.sin(t * 22 + i * 1.8) * 0.5 + 0.5) * 30) / 70;   // flickers
+      ctx.drawImage(FLAME, x - 48 * size, f.y - 74 * size, 96 * size, 104 * size);
     }
+    ctx.globalAlpha = 1;
   }
 
   // Particles (behind units)
@@ -3490,10 +3506,7 @@ function draw() {
       ctx.translate(p.x, p.y);
       ctx.rotate(ang);
       // Glow trail
-      const trailGrad = ctx.createLinearGradient(-tracerLen, 0, 0, 0);
-      trailGrad.addColorStop(0, 'rgba(0,0,0,0)');
-      trailGrad.addColorStop(1, p.side === 0 ? 'rgba(144,202,249,0.5)' : 'rgba(255,138,128,0.5)');
-      ctx.fillStyle = trailGrad;
+      ctx.fillStyle = TRAILS[isShotgun ? 0 : 1][p.side];
       ctx.fillRect(-tracerLen, -tracerW / 2, tracerLen, tracerW);
       // Bright tip
       ctx.fillStyle = p.side === 0 ? '#e3f2fd' : '#fff9c4';
