@@ -2003,15 +2003,10 @@ const UNIT_DEFS = {
       // Gun platform
       ctx.fillStyle = '#546e7a';
       ctx.fillRect(-20, -60, 40, 20);
-      // Barrel: side 0 faces right (+x), side 1 faces left (-x)
+      // Barrel (drawUnit mirrors the right side)
       ctx.save();
-      if (u.side === 0) {
-        ctx.translate(12, -54);
-        ctx.rotate(-0.45);
-      } else {
-        ctx.translate(-12, -54);
-        ctx.rotate(-2.7 + Math.PI / 2);
-      }
+      ctx.translate(12, -54);
+      ctx.rotate(-0.45);
       ctx.fillStyle = '#263238';
       ctx.fillRect(0, -6, 48, 10);
       ctx.fillStyle = '#37474f';
@@ -2192,6 +2187,7 @@ function spawnUnit(side, key) {
     id, side, type: key, def,
     hp: def.hp, maxHp: def.hp,
     x, y,
+    facing: side === 0 ? 1 : -1,   // turns round for an enemy behind it
     cooldown: 0,
     state: 'march',
     target: null,
@@ -2278,25 +2274,23 @@ function spawnExplosion(x, y) {
   }
 }
 
-function spawnProjectile(from, toUnit, toBase, dmg, def) {
-  const tx = toUnit ? toUnit.x : (from.side === 0 ? W - 80 : 80);
-  const ty = toUnit ? toUnit.y - toUnit.def.h / 2 : UNIT_Y - 20;
+// The middle of a unit as it is drawn: shots start there, are aimed there and hit there
+const midY = u => u.y - u.def.h * UNIT_SCALE / 2;
+
+function spawnProjectile(from, toUnit, dmg, def) {
   state.projectiles.push({
-    x: from.x + (from.side === 0 ? 8 : -8),
-    y: from.y - from.def.h * UNIT_SCALE / 2,
-    tx, ty,
-    targetUnit: toUnit || null,
-    targetBase: toBase || null,
-    speed: from.type === 'sniper' ? 600 : from.type === 'rpg' ? 300 : from.type === 'energyrifle' ? 700 : 500,
+    x: from.x + from.facing * 8,
+    y: midY(from),
+    tx: toUnit.x, ty: midY(toUnit),
+    targetUnit: toUnit,
+    speed: from.type === 'sniper' ? 600 : from.type === 'rpg' ? 300 : 500,
     dmg,
     type: from.type,
     side: from.side,
     def,
-    canHitFlying: !!(from.def && (from.def.isAntiAir || from.def.isFlying || from.def.isTower)),
-    groundProjectile: !(from.def && (from.def.isFlying || from.def.isAntiAir)),
-    trackTarget: !!(from.def && (from.def.isAntiAir || from.def.isTower)),
-    isPiercing: !!(from.def && from.def.isPiercing),
-    hitUnits: (from.def && from.def.isPiercing) ? new Set() : null,
+    canHitFlying: !!(def.isAntiAir || def.isFlying || def.isTower || from.adaptMode === 'air'),
+    groundProjectile: !(def.isFlying || def.isAntiAir),
+    trackTarget: !!(def.isAntiAir || def.isTower),
   });
 }
 
@@ -2354,7 +2348,7 @@ function spawnNapalmZone(p) {
 }
 
 function spawnFlame(u) {
-  const dir = u.side === 0 ? 1 : -1;
+  const dir = u.facing;
   const rangePx = u.def.range * TILE * UNIT_SCALE;
   state.flames.push({
     x: u.x, y: u.y - u.def.h * UNIT_SCALE / 2,
@@ -2367,9 +2361,9 @@ function spawnFlame(u) {
 
 function spawnShotgunBlast(u) {
   const pellets = u.def.pellets || 30;
-  const ox = u.x + (u.side === 0 ? 8 : -8);
+  const ox = u.x + u.facing * 8;
   const oy = u.y - u.def.h * UNIT_SCALE / 2;
-  const baseAngle = u.side === 0 ? 0 : Math.PI; // forward direction
+  const baseAngle = u.facing > 0 ? 0 : Math.PI; // forward direction
   const spread = Math.PI * (10 / 180); // ±10°
   for (let i = 0; i < pellets; i++) {
     const angle = baseAngle + (Math.random() - 0.5) * 2 * spread;
@@ -2378,7 +2372,7 @@ function spawnShotgunBlast(u) {
     const ty = oy + Math.sin(angle) * rangePx;
     state.projectiles.push({
       x: ox, y: oy, tx, ty,
-      targetUnit: null, targetBase: null,
+      targetUnit: null,
       speed: 550,
       dmg: u.def.dmg,
       type: u.type,
@@ -2387,8 +2381,6 @@ function spawnShotgunBlast(u) {
       canHitFlying: false,
       groundProjectile: true,
       trackTarget: false,
-      isPiercing: false,
-      hitUnits: null,
       isShotgunPellet: true,
     });
   }
@@ -2398,11 +2390,10 @@ function spawnTurretProjectile(base, target, dmg) {
   const bx = base.side === 0 ? 70 : W - 70;
   const by = GROUND_Y - 70;
   const tx = target.x;
-  const ty = target.y - target.def.h / 2;
+  const ty = midY(target);
   state.projectiles.push({
     x: bx, y: by, tx, ty,
     targetUnit: target,
-    targetBase: null,
     speed: 500,
     dmg,
     type: 'turret',
@@ -2449,11 +2440,19 @@ function spawnArcMissile(from, tx, ty, dmg, def) {
 }
 
 // ── Update ────────────────────────────────────────────────────────────────────
-let lastTime = 0;
-function update(ts) {
-  if (!state || state.over) return;
-  const dt = Math.min((ts - lastTime) / 1000, 0.05);
+// The battle moves in steps of 1/60 s, however fast the screen is: an army is equally strong on every computer.
+const STEP = 1 / 60;
+let lastTime = 0, owed = 0;
+function advance(ts) {
+  let passed = Math.max(0, Math.min((ts - lastTime) / 1000, 0.05));
   lastTime = ts;
+  if (Math.abs(passed - STEP) < 0.002) passed = STEP;   // a 60 Hz screen: exactly one step a picture
+  owed += passed;
+  for (; owed > STEP - 1e-6; owed -= STEP) update(STEP);
+}
+
+function update(dt) {
+  if (!state || state.over) return;
   state.time += dt;
   if (state.airstrikeFlash > 0) state.airstrikeFlash -= dt;
 
@@ -2517,6 +2516,8 @@ function update(ts) {
   }
 
   // Units AI
+  const armies = [[], []], recons = [[], []];
+  for (const u of state.units) { armies[u.side].push(u); if (u.type === 'recon') recons[u.side].push(u); }
   for (const u of state.units) {
     if (u.hp <= 0) continue;
     u.cooldown -= dt;
@@ -2535,41 +2536,29 @@ function update(ts) {
     // Find enemies — ground units can't target flying units (only AA and flying units can)
     const canTargetFlying = u.def.isFlying || u.def.isAntiAir || u.def.alwaysAdvance || u.def.isTower ||
       (u.def.isAdaptBot && u.adaptMode === 'air');
-    const enemies = state.units.filter(e =>
-      e.side !== u.side && e.hp > 0 &&
-      (!e.def.isFlying || canTargetFlying) &&
-      !e.def.isTower
-    );
+    const canAimAt = e => e.hp > 0 && !e.def.isTower && (e.def.isFlying ? canTargetFlying : !u.def.isAntiAir);
+    const enemies = armies[1 - u.side];
     const enemyBase = state.bases[u.side === 0 ? 1 : 0];
     const baseX = u.side === 0 ? W - 80 : 80;
 
     // Recon drone range boost: +20% if allied recon within 5 scaled tiles
-    const reconBoost = state.units.some(r =>
-      r.side === u.side && r.type === 'recon' && r.hp > 0 &&
-      Math.abs(r.x - u.x) / TILE <= 5 * UNIT_SCALE
-    ) ? 1.2 : 1.0;
+    const reconBoost = recons[u.side].some(r => r.hp > 0 && Math.abs(r.x - u.x) / TILE <= 5 * UNIT_SCALE) ? 1.2 : 1.0;
+    const reach = u.def.range * UNIT_SCALE * reconBoost;
 
-    // Distance check — AA prioritizes flying targets; Javelin targets highest-HP
-    let nearestEnemy = null, nearestDist = Infinity;
-    const targetPool = u.def.isAntiAir ? enemies.filter(e => e.def.isFlying) : enemies;
-    if (u.def.isJavelin) {
-      // Target highest-HP enemy in range
-      let bestHp = -1;
-      for (const e of targetPool) {
-        const dist = Math.abs(e.x - u.x) / TILE;
-        if (dist < nearestDist) { nearestDist = dist; }
+    // Distance check — AA only aims at flying targets; Javelin at the strongest one in range
+    let nearestEnemy = null, nearestDist = Infinity, bestHp = 0;
+    for (const e of enemies) {
+      if (!canAimAt(e)) continue;
+      const dist = Math.abs(e.x - u.x) / TILE;
+      if (u.def.isJavelin && dist <= reach) {
         if (e.hp > bestHp) { bestHp = e.hp; nearestEnemy = e; }
-      }
-    } else {
-      for (const e of targetPool) {
-        const dist = Math.abs(e.x - u.x) / TILE;
-        if (dist < nearestDist) { nearestDist = dist; nearestEnemy = e; }
-      }
+        nearestDist = Math.min(nearestDist, dist);
+      } else if (dist < nearestDist) { nearestDist = dist; nearestEnemy = e; }
     }
     const baseDistTiles = Math.abs(baseX - u.x) / TILE;
 
-    const inRange = nearestDist <= u.def.range * UNIT_SCALE * reconBoost;
-    const baseInRange = baseDistTiles <= u.def.range * UNIT_SCALE * reconBoost;
+    const inRange = nearestDist <= reach;
+    const baseInRange = baseDistTiles <= reach;
 
     // ── APS: intercept nearby enemy projectiles every 0.5s ───────────────────
     if (u.def.isAPS) {
@@ -2748,7 +2737,7 @@ function update(ts) {
           spawnExplosion(u.x, u.y + 10);
           const splashPx = u.def.kamikazeSplashR * TILE;
           for (const e of state.units) {
-            if (e.side === u.side || e.def.isFlying) continue;
+            if (e.side === u.side || (e.def.isFlying && e !== tgt)) continue;
             const d = Math.hypot(e.x - u.x, e.y - u.y);
             if (d <= splashPx) damageUnit(e, u.def.kamikazeDmg * (1 - d / splashPx), true);
           }
@@ -2777,10 +2766,11 @@ function update(ts) {
         u.x += (dx / dist) * step;
         u.y += (dy / dist) * step;
       } else if (!nearestEnemy && !state.movePaused) {
-        // No enemies yet — fly straight across at top
+        // No enemies yet — fly straight across at top, and crash at the other base instead of leaving the field
         u.diveAngle = 0;
         const dir = u.side === 0 ? 1 : -1;
         u.x += dir * u.def.speed * TILE * UNIT_SCALE * dt;
+        if ((baseX - u.x) * dir < 2 * TILE) u.kamikazePhase = true;
       }
 
       // Burst cannons fire while flying
@@ -2789,21 +2779,21 @@ function update(ts) {
         u.burstAmmo = u.def.burstCycle.bullets;
         u.burstTimer = u.def.burstCycle.cyclePeriod;
       }
-      if (u.burstAmmo > 0 && u.cooldown <= 0) {
+      if (u.burstAmmo > 0 && u.cooldown < 1e-6) {
         u.cooldown = u.def.burstCycle.burstDuration / u.def.burstCycle.bullets;
         u.burstAmmo--;
-        if (nearestEnemy) spawnProjectile(u, nearestEnemy, null, u.def.dmg, u.def);
+        if (nearestEnemy) spawnProjectile(u, nearestEnemy, u.def.dmg, u.def);
       }
       continue;
     }
 
     // ── Gatling: charge 5s → fire 30/s for 10s → repeat ────────────────────
     if (u.def.isGatling) {
-      if (!inRange) {
-        if (!state.movePaused) {
-        const dir = u.side === 0 ? 1 : -1;
-        u.x += dir * u.def.speed * TILE * UNIT_SCALE * dt;
-        }
+      const dir = u.side === 0 ? 1 : -1;
+      u.facing = inRange && Math.abs(nearestEnemy.x - u.x) > 4 ? Math.sign(nearestEnemy.x - u.x) : dir;
+      u.state = inRange || baseInRange ? 'fight' : 'march';
+      if (u.state === 'march') {
+        if (!state.movePaused) u.x += dir * u.def.speed * TILE * UNIT_SCALE * dt * (u.netSlow > 0 ? 0.3 : 1);
       } else {
         u.gatlingTimer -= dt;
         if (u.gatlingState === 'charging') {
@@ -2811,9 +2801,10 @@ function update(ts) {
         } else {
           u.barrelRot += dt * 18; // spin barrels while firing
           if (u.gatlingTimer <= 0) { u.gatlingState = 'charging'; u.gatlingTimer = 5; }
-          else if (u.cooldown <= 0 && nearestEnemy) {
+          else if (u.cooldown < 1e-6 && !(u.empDisabled > 0)) {
             u.cooldown = 1 / u.def.rate;
-            spawnProjectile(u, nearestEnemy, null, u.def.dmg, u.def);
+            if (inRange) spawnProjectile(u, nearestEnemy, u.def.dmg, u.def);
+            else { applyBaseDamage(enemyBase, u.def.dmg); spawnMuzzle(baseX, GROUND_Y - 40, u.side); }
           }
         }
       }
@@ -2822,13 +2813,13 @@ function update(ts) {
 
     // ── Meteor MLRS: stationary field bombardment ───────────────────────────
     if (u.def.isBoss && u.type === 'meteor') {
-      // March forward
-      if (!state.movePaused) {
+      // March forward until the other base is in range
+      if (!state.movePaused && !baseInRange) {
       const dir = u.side === 0 ? 1 : -1;
       u.x += dir * u.def.speed * TILE * UNIT_SCALE * dt;
       }
       // Fire a salvo of 20 missiles every 10 seconds, spread across the enemy field
-      if (u.cooldown <= 0) {
+      if (u.cooldown < 1e-6) {
         u.cooldown = 10;
         const rangePx = u.def.range * TILE * UNIT_SCALE;
         const minX = u.side === 0 ? u.x + 20 : Math.max(60, u.x - rangePx);
@@ -2853,6 +2844,8 @@ function update(ts) {
       u.state = 'march';
       u.target = null;
     }
+    const ahead = u.side === 0 ? 1 : -1, off = u.target ? u.target.x - u.x : ahead * 100;
+    u.facing = Math.abs(off) > 4 ? Math.sign(off) : ahead;
 
     // Transport Heli deploy: drop 2 AR + 2 RIOT on first contact
     if (u.def.isTransportHeli && u.state === 'fight' && !u.deployed) {
@@ -2920,7 +2913,7 @@ function update(ts) {
       const dir = u.side === 0 ? 1 : -1;
       const netMult = u.netSlow > 0 ? 0.3 : 1.0;
       u.x += dir * u.def.speed * TILE * UNIT_SCALE * dt * netMult;
-    } else if (u.state === 'fight' && u.cooldown <= 0 && !(u.empDisabled > 0) && (!u.def.burstCycle || u.burstAmmo > 0) && !(u.def.isTower && state.turretFrozen) && (!u.def.isHMG || u.hmgSetup)) {
+    } else if (u.state === 'fight' && u.cooldown < 1e-6 && !(u.empDisabled > 0) && (!u.def.burstCycle || u.burstAmmo > 0) && !(u.def.isTower && state.turretFrozen) && (!u.def.isHMG || u.hmgSetup)) {
       // For burst units: consume one burst bullet; for normal units: standard rate
       if (u.def.burstCycle) {
         u.cooldown = u.def.burstCycle.burstDuration / u.def.burstCycle.bullets;
@@ -2933,7 +2926,7 @@ function update(ts) {
       } else {
         u.cooldown = 1 / u.def.rate;
       }
-      const muzzleX = u.x + (u.side === 0 ? 12 : -12);
+      const muzzleX = u.x + u.facing * 12;
       spawnMuzzle(muzzleX, u.y - u.def.h * UNIT_SCALE / 2, u.side);
 
       if (u.target && u.target.hp > 0) {
@@ -2949,12 +2942,12 @@ function update(ts) {
         if (u.def.isPiercing) {
           // Hitscan laser: instant damage to ALL enemies in range along the firing line
           const rangePx = u.def.range * TILE * UNIT_SCALE;
-          const beamEndX = u.side === 0 ? u.x + rangePx : u.x - rangePx;
+          const beamEndX = u.x + u.facing * rangePx;
           const beamY = u.y - u.def.h * UNIT_SCALE / 2;
           for (const e of state.units) {
             if (e.side === u.side || e.hp <= 0 || e.def.isFlying) continue;
-            const eY = e.y - e.def.h / 2;
-            const inLine = u.side === 0 ? (e.x > u.x && e.x <= beamEndX) : (e.x < u.x && e.x >= beamEndX);
+            const eY = midY(e);
+            const inLine = u.facing > 0 ? (e.x > u.x && e.x <= beamEndX) : (e.x < u.x && e.x >= beamEndX);
             if (inLine && Math.abs(eY - beamY) < 20) damageUnit(e, u.def.dmg);
           }
           // Laser beam particle
@@ -2971,21 +2964,10 @@ function update(ts) {
         } else if (u.def.isShotgun) {
           spawnShotgunBlast(u);
         } else {
-          // Soviet volley: fire multiple missiles at once
+          // The first shot goes to its target, the rest of a volley to others that are near enough
           const volley = u.def.volleyCount || 1;
-          if (u.def.isAntiAir) {
-            // AA always fires at its flying target, never diverted to ground units
-            for (let v = 0; v < volley; v++) spawnProjectile(u, u.target, null, dmg, u.def);
-          } else if (u.def.isTower) {
-            // Tower fires at nearest enemy of any type (ground or flying)
-            for (let v = 0; v < volley; v++) spawnProjectile(u, u.target, null, dmg, u.def);
-          } else {
-            const allEnemies = state.units.filter(e => e.side !== u.side && e.hp > 0 && !e.def.isFlying && !e.def.isTower);
-            for (let v = 0; v < volley; v++) {
-              const tgt = allEnemies[v] || u.target;
-              spawnProjectile(u, tgt, null, dmg, u.def);
-            }
-          }
+          const others = volley > 1 ? enemies.filter(e => e !== u.target && canAimAt(e) && Math.abs(e.x - u.x) / TILE <= reach) : [];
+          for (let v = 0; v < volley; v++) spawnProjectile(u, (v && others[v - 1]) || u.target, dmg, u.def);
         }
       } else if (baseInRange && !u.def.noBaseDamage) {
         const volley = u.def.volleyCount || 1;
@@ -3002,7 +2984,7 @@ function update(ts) {
     // AA tracking — update destination to follow the moving aircraft
     if (p.trackTarget && p.targetUnit && p.targetUnit.hp > 0) {
       p.tx = p.targetUnit.x;
-      p.ty = p.targetUnit.y - p.targetUnit.def.h / 2;
+      p.ty = midY(p.targetUnit);
     }
 
     // Arc missiles — follow parabolic path, explode on landing
@@ -3084,31 +3066,18 @@ function update(ts) {
     let hitUnit = null;
     let hitDist = Infinity;
 
-    if (p.isPiercing) {
-      // Piercing: hit every enemy in radius, don't stop
-      for (const u of state.units) {
-        if (u.side === p.side || u.hp <= 0 || u.def.isTower) continue;
-        if (p.hitUnits.has(u.id)) continue;
-        const d = Math.hypot(p.x - u.x, p.y - (u.y - u.def.h * UNIT_SCALE / 2));
-        if (d <= HIT_R) {
-          p.hitUnits.add(u.id);
-          damageUnit(u, p.dmg);
-          spawnBlood(p.x, p.y);
-        }
-      }
-      // Piercing projectiles never stop on hit — only when reaching destination
-    } else if (p.groundProjectile) {
+    if (p.groundProjectile) {
       // Ground bullets: check ALL nearby enemies each frame so nothing slips through
       for (const u of state.units) {
         if (u.side === p.side || u.hp <= 0 || u.def.isTower) continue;
         if (u.def.isFlying && !p.canHitFlying) continue;
-        const d = Math.hypot(p.x - u.x, p.y - (u.y - u.def.h * UNIT_SCALE / 2));
+        const d = Math.hypot(p.x - u.x, p.y - midY(u));
         if (d <= HIT_R && d < hitDist) { hitUnit = u; hitDist = d; }
       }
     } else {
       // Flying unit bullets (gunship, zero): only hit intended target to avoid mid-air intercepts
       if (p.targetUnit && p.targetUnit.hp > 0) {
-        const d = Math.hypot(p.x - p.targetUnit.x, p.y - (p.targetUnit.y - p.targetUnit.def.h / 2));
+        const d = Math.hypot(p.x - p.targetUnit.x, p.y - midY(p.targetUnit));
         if (d <= HIT_R) hitUnit = p.targetUnit;
       }
     }
@@ -3135,7 +3104,6 @@ function update(ts) {
       }
     } else if (reachedDest) {
       p.done = true;
-      if (p.targetBase) applyBaseDamage(p.targetBase, p.dmg);
       if (p.type === 'clusterarty' && !p.isClusterBomb) spawnClusterBombs(p);
       if (p.type === 'napalm') spawnNapalmZone(p);
     }
@@ -3236,8 +3204,6 @@ function triggerAirstrike(side) {
     }
   }
   state.airstrikeFlash = 0.5;
-  // Flash message
-  console.log(`Side ${side} triggered AIRSTRIKE!`);
 }
 
 function updateUI() {
@@ -3625,7 +3591,7 @@ function drawUnit(u) {
   // ── Unit body + weapon (local-space: origin = feet, facing right) ──
   ctx.save();
   ctx.translate(u.x, u.y);
-  if (u.side === 1) ctx.scale(-1, 1);
+  if (u.facing < 0) ctx.scale(-1, 1);
   if (u.diveAngle) ctx.rotate(u.diveAngle); // Zero dive tilt
   ctx.scale(UNIT_SCALE, UNIT_SCALE);
   u.def.draw(ctx, u);
@@ -3663,7 +3629,7 @@ function drawUnit(u) {
 
 // ── Loop ──────────────────────────────────────────────────────────────────────
 function loop(ts) {
-  update(ts);
+  advance(ts);
   draw();
   requestAnimationFrame(loop);
 }
