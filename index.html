@@ -6,7 +6,7 @@
 <title>Army Sim</title>
 <!-- the bar of sushigamelab.com: back, rankings, language, account. On any other site there is no such file, and the game plays without. -->
 <script src="/sushi.js" data-game="army-sim"></script>
-<script src="zh.js?v=1227"></script>
+<script src="zh.js?v=1228"></script>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { height: 100%; }
@@ -134,18 +134,18 @@ h1 { font-size: clamp(32px, 4vw, 60px); line-height: 1.15; font-weight: 900; let
 .card em { position: absolute; top: 5px; left: 6px; min-width: 24px; padding: 1px 0; border-radius: 7px; background: #6d7aa8; color: #fff; font-size: 15px; font-style: normal; font-weight: 900; }
 .card [data-grade="S"] { background: #d9302c; } .card [data-grade="A"] { background: #c25a00; } .card [data-grade="B"] { background: #8a3fd1; } .card [data-grade="C"] { background: #1f7fe0; }
 @media (max-width: 1120px), (max-height: 500px) { #list, #war { padding-top: 54px; } }      /* below the little sushi of the site */
-@media (max-width: 699px) { .group { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .card .lock { position: absolute; top: 3px; right: 3px; width: 26px; height: 30px; }
-#factions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); align-content: start; gap: 10px; overflow-y: auto; padding: 0 14px 16px; }
+#factions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-content: start; gap: 10px; overflow-y: auto; padding: 0 14px 16px; }
 .faction { padding: 8px 8px 9px; border: 2px solid hsl(var(--hue) 75% 66%); border-radius: 14px; background: linear-gradient(hsl(var(--hue) 58% 36%), hsl(var(--hue) 62% 19%)); text-align: left; }
 .faction:hover, .faction:focus-visible { border-color: #fff; filter: brightness(1.12); }
 .faction h3 { padding: 0 4px 6px; font-size: 20px; font-weight: 900; }
-.faction div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
-.faction span { position: relative; display: grid; justify-items: center; padding: 3px 0 4px; border-radius: 9px; background: linear-gradient(#f1f5ff, #b6c6f3); color: #16204a; font-size: 15px; font-weight: 900; }
-.faction canvas { width: 100%; max-width: 96px; height: auto; }
+.faction div { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+.faction span { display: grid; justify-items: center; padding: 3px 0 4px; border-radius: 8px; background: linear-gradient(#f1f5ff, #b6c6f3); color: #16204a; font-size: 14px; font-weight: 900; }
+.faction canvas { width: 100%; height: auto; }
 .faction i { display: inline-block; width: 11px; height: 11px; margin-right: 3px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #d6f0ff, #3aa0f5 45%, #0c4a94); }
 #every { grid-column: 1 / -1; --hue: 225; }
 #every p { padding: 0 4px; font-size: 15px; font-weight: 600; }
+@media (max-width: 699px) { .group { grid-template-columns: repeat(3, minmax(0, 1fr)); } .faction div { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 [data-side="1"] .card { background: linear-gradient(#fff4f2, #f3bdb6); color: #4a1616; }
 [data-side="1"] .card i { background: radial-gradient(circle at 35% 30%, #ffe0da, #f2604f 45%, #8c1c14); }
 .round:active, #sides button:active, #switches button:active, #btn-more:active { transform: translateY(2px); }
@@ -224,12 +224,12 @@ h1 { font-size: clamp(32px, 4vw, 60px); line-height: 1.15; font-weight: 900; let
 <div id="war" hidden>
   <div class="sheet">
     <header><h2>FACTION WAR</h2><button class="round" title="CLOSE" aria-label="CLOSE" onclick="toggleWar()"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></header>
-    <p>One faction against another, five kinds of units each. Pick yours!</p>
+    <p>One faction against another, nine kinds of units each. Pick yours!</p>
     <div id="factions"></div>
   </div>
 </div>
 
-<script src="board.js?v=1233"></script>
+<script src="board.js?v=1234"></script>
 <script src="body.js?v=1231"></script>
 <script>
 const canvas = document.getElementById('canvas');
@@ -1979,14 +1979,13 @@ const full = side => state.units.filter(u => u.side === side).length >= MOST;
 const GIANTS = ['meteor', 'tankmech', 'heavytank', 'airhangar'];
 const giant = () => GIANTS[Math.floor(Math.random() * GIANTS.length)];
 
-// A cup of the board is full: that many of them walk out behind the base, now and then at the beacon, for the side that holds it
-function comeOut(side, type, men, ...how) {
-  const { beacon, units } = state, there = beacon.owner === side && Math.random() < 0.3;
-  for (let i = 0; i < men && !full(side); i++) {
-    const u = spawnUnit(side, type, ...how), dir = side === 0 ? 1 : -1;
-    u.x = there && !u.def.isFlying ? beacon.x - dir * (10 + i * 9) : u.x - dir * i * 9;
-    units.push(u);
-  }
+// A cup of the board is full: one of them walks out behind the base, now and then at the beacon, for the side that holds it
+function comeOut(side, type, ...how) {
+  if (full(side)) return;
+  const { beacon, units } = state, u = spawnUnit(side, type, ...how);
+  if (beacon.owner === side && !u.def.isFlying && Math.random() < 0.3) u.x = beacon.x - (side ? -10 : 10);
+  units.push(u);
+  if (type === decks[side].boss) tell('BOSS!', side);
 }
 let activeSide = 0;   // the side of the player
 // Big words over the field for a moment
@@ -2033,9 +2032,11 @@ function stopAsking() {
 }
 
 let nextLane = 0;
-// In a faction war a unit can be several times as strong as usual (one sees it: it is bigger), and some shoot at what flies as well
+// In a faction war a unit can be several times as strong as usual (one sees it: it is bigger, a boss most of all, and who
+// comes along with it is as strong), and some shoot at what flies as well as at what walks
 const GROWS = ['hp', 'maxHp', 'dmg', 'splashDmg', 'clusterDmg', 'rocketDmg', 'napalmDmg', 'missileDmg', 'kamikazeDmg'], stronger = {};
-const strong = (key, times, hitsAir) => stronger[key + times + hitsAir] ??= GROWS.reduce((def, what) => (what in def ? { ...def, [what]: def[what] * times } : def), { ...UNIT_DEFS[key], hitsAir, big: 1 + Math.log2(times) * 0.16 });
+const strong = (key, times, hitsAir) => stronger[key + times + hitsAir] ??= GROWS.reduce((def, what) => (what in def ? { ...def, [what]: def[what] * times } : def),
+  { ...UNIT_DEFS[key], times, ...(hitsAir && { hitsAir, isAntiAir: false }), big: Math.min(1.75, 1 + Math.log2(times) * 0.16 + (WAR.some(({ boss }) => boss === key) ? 0.25 : 0)) });
 function spawnUnit(side, key, times = 1, hitsAir = false) {
   const def = times === 1 && !hitsAir ? UNIT_DEFS[key] : strong(key, times, hitsAir);
   // Spawn behind the base (left side: near left edge, right side: near right edge)
@@ -2495,7 +2496,7 @@ function update(dt) {
       if (u.swarmTimer <= 0) {
         u.swarmTimer = 5;
         for (let d = 0; d < 4 && !full(u.side); d++) {
-          const drone = spawnUnit(u.side, 'minidrone');
+          const drone = spawnUnit(u.side, 'minidrone', u.def.times);
           drone.x = u.x + (Math.random() - 0.5) * 20;
           state.units.push(drone);
         }
@@ -2729,7 +2730,7 @@ function update(dt) {
     if (u.def.isTransportHeli && u.state === 'fight' && !u.deployed) {
       u.deployed = true;
       ['ar','ar','riot','riot'].forEach((type, i) => {
-        const p = spawnUnit(u.side, type); state.units.push(p);
+        const p = spawnUnit(u.side, type, u.def.times); state.units.push(p);
         Object.assign(p, { x: u.x + (i - 1.5) * 9, y: Math.min(UNIT_Y - 1, u.y + 4 + (i % 2) * 7), vx: (i - 1.5) * 20, vy: 10, chute: true });
       });
     }
@@ -2750,7 +2751,7 @@ function update(dt) {
       u.deployed = true;
       const toSpawn = ['riot','riot','riot','pistol','pistol','ar','ar'];
       toSpawn.forEach((type, i) => {
-        const p = spawnUnit(u.side, type);
+        const p = spawnUnit(u.side, type, u.def.times);
         Object.assign(p, { x: u.x + (i - 3) * 4, y: u.y - 5, vx: (i - 3) * 17, vy: -70 - Math.random() * 35 });
         state.units.push(p);
       });
@@ -2764,7 +2765,7 @@ function update(dt) {
       if (u.truckTimer <= 0) {
         u.truckTimer = 5;
         for (let i = 0; i < 3 && !full(u.side); i++) {
-          const p = spawnUnit(u.side, 'pistol');
+          const p = spawnUnit(u.side, 'pistol', u.def.times);
           Object.assign(p, { x: u.x + (i - 1) * 4, y: u.y - 5, vx: (i - 1) * 26, vy: -70 - Math.random() * 35 });
           state.units.push(p);
         }
@@ -3681,12 +3682,12 @@ function toggleSheet(id, fill) {
   waits = open && state.paused;
 }
 const make = (tag, ...inside) => { const el = document.createElement(tag); el.append(...inside); return el; };
-// All units, with their grade, the balls they take, and the points their lock takes. In a faction war: the five of each side
+// All units, with their grade, the balls they take, and the points their lock takes. In a faction war: the nine of each side
 const toggleList = () => toggleSheet('list', () => {
   const own = state.boards[activeSide], all = own.deck === ALL ? [own] : [own, state.boards[1 - activeSide]];
   document.getElementById('units').replaceChildren(...all.flatMap(board => board.deck.boxes.flatMap(({ name, hue, keys }) => {
     const title = make('h3', name), group = make('div', ...keys.map(type => {
-      const [balls, men] = board.deck.price[type], grade = make('em', gradeOf(board.deck.price[type])), card = make('div', picture(type, board.side), make('b', UNIT_DEFS[type].name), make('div', ...Array.from({ length: balls }, () => make('i')), men > 1 ? `= ${men}` : ''), grade);
+      const balls = board.deck.price[type], grade = make('em', gradeOf(balls)), card = make('div', picture(type, board.side), make('b', UNIT_DEFS[type].name), make('div', make('i'), `× ${balls}`), grade);
       card.className = 'card'; grade.dataset.grade = grade.textContent; grade.translate = false;
       if (locked(board, type)) { const lock = make('canvas'), c = lock.getContext('2d'); lock.className = 'lock'; lock.width = 78; lock.height = 90; c.scale(3, 3); padlock(c, 13, 11, 23, board.deck.locks[type]); card.append(lock); }
       return card;
@@ -3699,7 +3700,7 @@ const toggleList = () => toggleSheet('list', () => {
 const toggleWar = () => toggleSheet('war', () => {
   const pick = (deck, ...inside) => { const card = make('button', ...inside); card.className = 'faction'; card.style.setProperty('--hue', deck.boxes[0].hue); card.onclick = () => { toggleWar(); playWith(deck); }; return card; };
   const every = pick(ALL, make('h3', ALL.name), make('p', 'All nine factions on one board')); every.id = 'every';
-  document.getElementById('factions').replaceChildren(...WAR.map(deck => pick(deck, make('h3', deck.name), make('div', ...deck.boxes[0].keys.map(key => make('span', picture(key, activeSide), make('b', make('i'), String(deck.price[key][0]))))))), every);
+  document.getElementById('factions').replaceChildren(...WAR.map(deck => pick(deck, make('h3', deck.name), make('div', ...deck.boxes[0].keys.map(key => make('span', picture(key, activeSide), make('b', make('i'), String(deck.price[key]))))))), every);
 });
 
 // ── Loop ──────────────────────────────────────────────────────────────────────
@@ -3714,7 +3715,7 @@ function loop(ts) {
 document.addEventListener('keydown', e => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   for (const [id, toggle] of [['list', toggleList], ['war', toggleWar]]) if (!document.getElementById(id).hidden) { if (e.code === 'Escape') toggle(); return; }
-  if (BOSSES && /^Digit[12]$/.test(e.code)) { comeOut(e.code === 'Digit1' ? 0 : 1, giant(), 1); sent[e.code === 'Digit1' ? 0 : 1]++; begin(); }
+  if (BOSSES && /^Digit[12]$/.test(e.code)) { comeOut(e.code === 'Digit1' ? 0 : 1, giant()); sent[e.code === 'Digit1' ? 0 : 1]++; begin(); }
   else if (e.code === 'KeyP') togglePause();
 });
 

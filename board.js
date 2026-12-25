@@ -26,20 +26,18 @@ const FACTIONS = {
 };
 const FACTION = Object.keys(FACTIONS), HUES = [212, 262, 186, 28, 95, 0, 205, 46, 330];                // a colour for each of them
 
-// How strong they are: measured, not guessed (thousands of battles between armies drawn at random, and what each kind added to its side).
-// [balls, how many come out]. The weak ones come two at a time for one ball, the strongest take eight. Who is not here: one ball, one of them.
-// Measured anew on 25 December, when a blast began to throw people about and every shot to push: the prices followed.
+// How many balls the cup of each unit takes. A full cup sends out one of them, never more. The stronger, the harder to get: the ordinary soldiers one
+// ball (they are not here), what drives and flies two, and so on up to fifteen. How strong they are was measured, not guessed: thousands of battles between
+// armies drawn at random, and what each kind added to its side
 const PRICE = {
-  aa: [1, 2], atgun: [1, 2], autorifle: [1, 2], ceng: [1, 2], clusterarty: [1, 2], covertruck: [1, 2], dmr: [1, 2], empt: [1, 2], energypistol: [1, 2], gunship: [1, 2],
-  hmg: [1, 2], medic: [1, 2], netlauncher: [1, 2], riot: [1, 2], scoutbike: [1, 2], shockwave: [1, 2], spg: [1, 2], truck: [1, 2],
-  ar: [2, 1], artillery: [2, 1], gatling: [2, 1], javelin: [2, 1], mort: [2, 1], sfor: [2, 1], sniper: [2, 1], zero: [2, 1],
-  napalm: [3, 1], railgun: [3, 1], rpg: [3, 1], sniperelite: [3, 1],
-  transport: [5, 1],
-  ahcp: [6, 1], thcp: [6, 1],
-  droneswarm: [8, 1],
+  scoutbike: 2, fav: 2, acar: 2, clusterarty: 2, spg: 2, soviet: 2, covertruck: 2, truck: 2, supt: 2, aps: 2, shieldproj: 2, gunship: 2, lightheli: 2, recon: 2, fighter: 2, adaptbot: 2,
+  ar: 4, sfor: 4, sniper: 4, javelin: 4, gatling: 4, mort: 4, artillery: 4, zero: 4, ifv: 4, flamethrower: 4,
+  tank: 5,
+  railgun: 6, sniperelite: 6, rpg: 6, napalm: 6,
+  transport: 10, ahcp: 12, thcp: 12, droneswarm: 15,
 };
-// The grade is what one of them is worth: from D to S
-const gradeOf = ([balls, men]) => { const worth = balls / men; return worth >= 5 ? 'S' : worth >= 3 ? 'A' : worth >= 2 ? 'B' : worth >= 1 ? 'C' : 'D'; };
+// The grade, from D to S
+const gradeOf = balls => balls >= 10 ? 'S' : balls >= 6 ? 'A' : balls >= 4 ? 'B' : balls >= 2 ? 'C' : 'D';
 // Locked when a battle begins, and how many points of DEV it takes to open: all from grade B up, the thick armour, and the best of every other box
 const LOCKS = {
   ar: 3, sfor: 3, sniper: 3, adaptbot: 3, javelin: 3, gatling: 3, mort: 3, ifv: 3, artillery: 3, fighter: 3, zero: 3, shieldproj: 3,
@@ -47,7 +45,7 @@ const LOCKS = {
   ahcp: 10, transport: 10, thcp: 10, droneswarm: 10,
 };
 const BALL = 1.3, PIN = 0.9, BUMPER = 2.5, FALL = 95, BOUNCE = 0.3, KICK = 24, ASIDE = 1.8, TIRES = 0.9;
-const START = 2, RACK = 10, SLOWEST = 4, FASTEST = 0.8, SPEEDS_UP = 240;       // seconds from ball to ball: at first, and after four minutes
+const START = 2, RACK = 10, SLOWEST = 3, FASTEST = 0.6, SPEEDS_UP = 240;       // seconds from ball to ball: at first, and after four minutes
 const pace = time => SLOWEST * (FASTEST / SLOWEST) ** Math.min(1, time / SPEEDS_UP);
 const MANY = 40;                                                               // with so many balls on one board, SPLIT lets the next one through as it is
 // The sections of floor 1: from where to where
@@ -68,23 +66,25 @@ const FLOORS = [
 const boxOf = (wide, high, cups, wall, slots, rows, at) => ({ wide, high, cups, wall, cup: (wide - 2 * wall) / cups, at, floor: { top: 0, lid: 0, left: wall, right: wide - wall, slots, rows } });
 const NINE = boxOf(100 / 3, 12.6, 6, 0.5, 4.4, [], f => [Math.floor(f / 3) * NINE.wide, 37.6 + f % 3 * (NINE.high + 0.6)]);      // three below each other, under the three factions that lead there
 NINE.floor.rows.push(pinRow(4, 0.55, NINE.wall + NINE.cup, NINE.cup, NINE.wide - NINE.cup / 2));
-const ONE = boxOf(100, 50.4, 5, 1, 13, [small(3.8, 0, 3.3), small(8.4, 0.5, -3.9)], () => [0, 26.6]);
-// What is on a board: its boxes, what a cup takes [balls, how many come out], and which are locked (points)
-const ALL = { name: 'BIG BATTLE', shape: NINE, boxes: FACTION.map((name, i) => ({ name, hue: HUES[i], keys: FACTIONS[name] })), price: Object.fromEntries(Object.values(FACTIONS).flat().map(key => [key, PRICE[key] || [1, 1]])), locks: LOCKS };
+const ONE = boxOf(100, 50.4, 9, 1, 13, [small(3.8, 0, 3.3), small(8.4, 0.5, -3.9)], () => [0, 26.6]);
+// What is on a board: its boxes, how many balls each cup takes, and how many points the lock of those that are locked
+const ALL = { name: 'BIG BATTLE', shape: NINE, boxes: FACTION.map((name, i) => ({ name, hue: HUES[i], keys: FACTIONS[name] })), price: Object.fromEntries(Object.values(FACTIONS).flat().map(key => [key, PRICE[key] || 1])), locks: LOCKS };
 
-// A faction war: each side has one of these factions, and only its five. Two ordinary soldiers, then something that drives, something that flies or a
-// soldier who can do more: the stronger, the more balls. [balls, how many come out, how many times as strong as usual, can they shoot at what flies].
-// Measured like the prices above, and faction against faction, until none was much better than another
+// A faction war: each side has one of these factions, and only its nine. Together they are all the units there are. The further to the right, the
+// stronger, and the last is the boss: how many balls a cup takes (LADDER) and how many points its lock (TOLL) hangs on its place alone. For each unit:
+// how many times as strong as usual, and whether it shoots at what flies as well.
+// Measured, faction against faction, until none was much better than another
+const LADDER = [1, 1, 2, 3, 4, 6, 8, 10, 15], TOLL = [0, 0, 0, 3, 4, 5, 7, 10, 15];
 const WAR = Object.entries({
-  Iron: [212, { pistol: [1, 2, 1.1], shotgun: [2, 3], rpg: [4, 1, 2.3, true], lightheli: [6, 2, 2.6], tank: [8, 1, 10] }],
-  Shadow: [265, { dmr: [1, 2, 1.2, true], netlauncher: [2, 4, 2], fav: [4, 2, 2.5], sniperelite: [6, 2, 2], thcp: [8, 2, 2.6] }],
-  Volt: [184, { energypistol: [1, 3], energyrifle: [2, 4], recon: [4, 2, 3], railgun: [6, 2, 3.2], droneswarm: [8, 1] }],
-  Fire: [14, { grenadier: [1, 2], overcharger: [2, 4, 1, true], flamethrower: [4, 2, 2.5], zero: [6, 2, 1.25], napalm: [8, 1, 4] }],
-  Sky: [198, { autorifle: [1, 3, 1.6], medic: [2, 3], javelin: [4, 2, 2.3], fighter: [6, 2, 1.4], ahcp: [8, 1, 1.1] }],
-  Thunder: [44, { hmg: [1, 3, 1.2], mort: [2, 1], gunship: [4, 2], artillery: [6, 2], soviet: [8, 1, 2.6] }],
-}).map(([name, [hue, price]]) => {
-  const keys = Object.keys(price);
-  return { name, shape: ONE, boxes: [{ name, hue, keys }], price, locks: { [keys[2]]: 3, [keys[3]]: 6, [keys[4]]: 10 } };
+  Iron: [212, { pistol: [1.4], riot: [1.5], shotgun: [1.5], covertruck: [5.5], acar: [5], rpg: [2.3, true], ifv: [8], lightheli: [8], tank: [15] }],
+  Shadow: [265, { dmr: [1.3, true], netlauncher: [2.6], scoutbike: [5], sfor: [2.4], sniper: [1.9, true], fav: [5.5], transport: [2.4], sniperelite: [3.4, true], thcp: [4] }],
+  Volt: [184, { energypistol: [2], empt: [1.5], energyrifle: [1.7], shockwave: [7.8], recon: [4.6], adaptbot: [6.2], shieldproj: [11], railgun: [7.8], droneswarm: [3] }],
+  Fire: [14, { grenadier: [1.3], ceng: [2], overcharger: [2.2, true], ar: [1.7], clusterarty: [5.8], gatling: [3.6], flamethrower: [7.6], zero: [2.8], napalm: [4.2] }],
+  Sky: [198, { autorifle: [2.3], medic: [1], aa: [2.1, true], truck: [2.8], flak: [0.55, true], supt: [3.8], javelin: [2.8], fighter: [2.5], ahcp: [2.3] }],
+  Thunder: [44, { hmg: [3.6], fortifier: [1.8], mort: [1], atgun: [3.2], aps: [3.8], spg: [3.1], gunship: [2.8], artillery: [1.3], soviet: [2.1] }],
+}).map(([name, [hue, units]]) => {
+  const keys = Object.keys(units);
+  return { name, shape: ONE, boxes: [{ name, hue, keys }], price: Object.fromEntries(keys.map((key, i) => [key, LADDER[i]])), locks: Object.fromEntries(keys.map((key, i) => [key, TOLL[i]]).filter(([, points]) => points)), how: units, boss: keys[8] };
 });
 
 const locked = (board, key) => key in board.deck.locks && !board.open[key];
@@ -130,7 +130,7 @@ function develop(board, dt) {
   openLock(board, board.wants);
 }
 
-// One step of the board. out(key, men, ...): so many soldiers walk out, and the rest of what the price says about them.
+// One step of the board. out(key, ...): one of them walks out, and in a faction war how many times as strong he is, and if he shoots at what flies.
 // shut: no balls come in for now, those on the board go on falling.
 function boardStep(board, dt, time, out, shut = false) {
   // Balls come in. Nobody plays this side, or its rack is full: one falls by itself.
@@ -205,7 +205,7 @@ function fling(board, ball, row, pin, dx) {
 }
 // In the box of a faction it comes to a cup
 function inBox(board, ball, floor, before, out) {
-  const { shape, boxes, price } = board.deck, { keys } = boxes[ball.box], slot = Math.max(0, Math.min(shape.cups - 1, Math.floor((ball.x - shape.wall) / shape.cup))), key = keys[slot], [balls, men, ...how] = price[key];
+  const { shape, boxes, price, how } = board.deck, { keys } = boxes[ball.box], slot = Math.max(0, Math.min(shape.cups - 1, Math.floor((ball.x - shape.wall) / shape.cup))), key = keys[slot];
   if (locked(board, key)) {      // a lid: it jumps off it
     if (ball.y < floor.slots - BALL) return;
     const open = keys.map((_, n) => n).filter(n => !locked(board, keys[n])), to = open[Math.floor(Math.random() * open.length)];
@@ -217,10 +217,10 @@ function inBox(board, ball, floor, before, out) {
   ball.gone = true;
   board.cups[key] = (board.cups[key] || 0) + 1;
   board.shows.push({ floor: 2, box: ball.box, slot, left: 0.35 });
-  if (board.cups[key] < balls) return;
+  if (board.cups[key] < price[key]) return;
   board.cups[key] = 0;
-  board.news.push({ box: ball.box, slot, key, men, left: 1.3 });
-  out(key, men, ...how);
+  board.news.push({ box: ball.box, slot, key, left: 1.3 });
+  out(key, ...(how?.[key] || []));
 }
 
 // ── How it looks ──────────────────────────────────────────────────────────────
@@ -283,11 +283,13 @@ function cupOf({ shape }, f, n) {
   const { s } = boards, [x, y] = shape.at(f), { slots } = shape.floor;
   return [(x + shape.wall + n * shape.cup) * s + 1, (y + slots + 0.1) * s, shape.cup * s - 2, (shape.high - slots - 0.6) * s];
 }
-// who stands in it. Under him his name, if there is room
+// who stands in it. Under him his name, if there is room: a long one in two lines
 function inCup(c, key, side, [x, y, w, h]) {
-  const named = w > 40, below = named ? Math.min(22, h * 0.2) : h * 0.4, art = picture(key, side), high = h - below, wide = Math.min(w * 0.94, high * 0.9 * art.width / art.height), tall = wide * art.height / art.width;
+  const named = w > 34, below = named ? Math.min(30, h * 0.24) : h * 0.4, art = picture(key, side), high = h - below, wide = Math.min(w * 0.94, high * 0.9 * art.width / art.height), tall = wide * art.height / art.width;
   c.drawImage(art, x + (w - wide) / 2, y + (high - tall) * (named ? 0.36 : 0.5), wide, tall);
-  if (named) { c.fillStyle = side ? '#4a1616' : '#16204a'; words(c, UNIT_DEFS[key].name, x + w / 2, y + h - below * 0.62, Math.min(16, below * 0.72), w - 8); }
+  if (!named) return;
+  const { name } = UNIT_DEFS[key], one = said(name), lines = one.includes(' ') ? [one.slice(0, one.lastIndexOf(' ')), one.slice(one.lastIndexOf(' ') + 1)] : [one], px = Math.min(13, below * 0.42, w * 0.2);
+  c.fillStyle = side ? '#4a1616' : '#16204a'; lines.forEach((line, i) => words(c, line, x + w / 2, y + h - below * 0.6 + (i - (lines.length - 1) / 2) * px * 1.05, px, w - 5));
 }
 // The padlock on a cup that is shut, and the points it takes. ready: there are enough of them
 function padlock(c, x, y, w, points, ready) {
@@ -340,7 +342,7 @@ function plate(board) {
       c.fillStyle = `hsl(${hue} 95% 84% / ${one ? 0.3 : 0.75})`; words(c, name, left + shape.wide * s / 2, top + (one ? 6.4 : 2.1) * s, one ? 8 * s : Math.max(10, 2.9 * s), shape.wide * s * 0.8);
       for (const row of shape.floor.rows) if (!row.sway) for (const x of row.pins) pin(c, (x + bx) * s, (row.y + by) * s, row.size * s);
       keys.forEach((key, n) => {
-        const cup = cupOf(deck, i, n), [cx, cy, w, high] = cup, [need] = deck.price[key];
+        const cup = cupOf(deck, i, n), [cx, cy, w, high] = cup, need = deck.price[key];
         glass(c, ...cup);
         c.fillStyle = side ? shades(c, 0, cy, 0, cy + high, '#fff4f2', '#f3bdb6') : shades(c, 0, cy, 0, cy + high, '#f1f5ff', '#b6c6f3'); c.fill();
         c.strokeStyle = '#fff'; c.lineWidth = 1.2; c.stroke();
@@ -348,6 +350,7 @@ function plate(board) {
         for (let k = 1; k < need; k++) for (const [from, to] of [[0, 0.2], [0.8, 1]]) { const ly = cy + high * (1 - k / need); c.moveTo(cx + from * w, ly); c.lineTo(cx + to * w, ly); }
         c.stroke();
         inCup(c, key, side, cup);
+        if (key === deck.boss) { const px = Math.min(15, w * 0.26); box(c, cx + 2, cy + high * 0.4, w - 4, px * 1.45, 4); c.fillStyle = '#c9201c'; c.fill(); c.fillStyle = '#ffe07a'; words(c, 'BOSS', cx + w / 2, cy + high * 0.4 + px * 0.78, px, w - 6); }
       });
     });
     c.restore();
@@ -407,13 +410,13 @@ function drawBoards() {
     // The cups: as full as they are, and how many balls are still wanting. The ones that are shut
     let tap = null;
     deck.boxes.forEach(({ keys }, f) => keys.forEach((key, n) => {
-      const cup = cupOf(deck, f, n), [cx, cy, cw, ch] = cup, [need] = deck.price[key], have = board.cups[key] || 0;
+      const cup = cupOf(deck, f, n), [cx, cy, cw, ch] = cup, need = deck.price[key], have = board.cups[key] || 0;
       if (locked(board, key)) {
         const can = board.touched && ready(board, key), points = deck.locks[key];
         stamp(art(`lock ${points} ${can} ${keys.length}`, cw + 6, ch + 8, c => {
           glass(c, 3, 4, cw, ch); c.fillStyle = can ? 'rgba(70,46,0,.42)' : 'rgba(9,10,34,.55)'; c.fill();
           box(c, 0.5, 1, cw + 5, Math.max(4, Math.min(12, ch * 0.17)), 2); c.fillStyle = shades(c, 0, 1, 0, 6, '#f2f4ff', '#8a92b8'); c.fill(); c.strokeStyle = 'rgba(9,10,34,.7)'; c.lineWidth = 1; c.stroke();
-          const named = cw > 40, wide = named ? Math.min(cw * 0.5, ch * 0.3) : Math.min(cw * 0.74, ch * 0.46); padlock(c, cw / 2 + 3, named ? 4 + ch * 0.8 - wide * 0.8 : 2.5 + ch - wide * 0.76, wide, points, can);
+          const named = cw > 34, wide = named ? Math.min(cw * 0.62, ch * 0.3) : Math.min(cw * 0.74, ch * 0.46); padlock(c, cw / 2 + 3, named ? 4 + ch * 0.76 - wide * 0.8 : 2.5 + ch - wide * 0.76, wide, points, can);
         }), cx + cw / 2, cy + ch / 2);
         if (!can) return;
         bctx.globalAlpha = 0.45 + 0.45 * Math.sin(now / 170); bctx.strokeStyle = '#ffd76a'; bctx.lineWidth = 3; box(bctx, cx - 2, cy - 4, cw + 4, ch + 6, 4); bctx.stroke(); bctx.globalAlpha = 1;
@@ -423,11 +426,11 @@ function drawBoards() {
       const level = levels[key] = (levels[key] || 0) + (have / need - (levels[key] || 0)) * 0.2;
       if (level > 0.02) { glass(bctx, cx + 0.6, cy, cw - 1.2, ch - 0.6, level); bctx.fillStyle = '#ffc93c'; bctx.fill(); inCup(bctx, key, side, cup); }
       if (need < 2) return;
-      const r = Math.min(cw * 0.34, 15), hit = board.shows.find(one => one.floor === 2 && one.box === f && one.slot === n);
+      const r = Math.min(cw * 0.32, 15), hit = board.shows.find(one => one.floor === 2 && one.box === f && one.slot === n);
       stamp(art(`wants ${side} ${need - have} ${keys.length}`, r * 2 + 4, r * 2 + 4, c => {
         disc(c, '#fff', r + 2, r + 2, r + 1.5); marble(c, side, r + 2, r + 2, r); c.fillStyle = '#fff'; c.strokeStyle = side ? '#6d120b' : '#08356e'; c.lineWidth = r * 0.42; c.lineJoin = 'round';
         c.font = `900 ${r * 1.5}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeText(need - have, r + 2, r * 1.09 + 2); c.fillText(need - have, r + 2, r * 1.09 + 2);
-      }), cx + cw - r - 0.5, w > 40 && deck.boxes.length === 1 ? cy + r + 4 : cy + ch - r - 0.5, hit ? 1 + hit.left : 1);
+      }), cx + cw - r - 0.5, deck.boxes.length === 1 ? cy + r + 4 : cy + ch - r - 0.5, hit ? 1 + hit.left : 1);
     }));
     for (const { floor, row, pin: n, box: f, slot, left: life } of board.shows) {      // what was hit
       bctx.fillStyle = `rgba(255,255,255,${life * 1.7})`;
@@ -446,14 +449,13 @@ function drawBoards() {
       const [bx, by] = whereIs(board, one);
       bctx.globalAlpha = 1; ball(bx * s, by * s);
     }
-    for (const { box: f, slot, key, men, opened, left: life } of board.news) {      // out he walks: who he is, and how many. Or his lock is open
+    for (const { box: f, slot, key, opened, left: life } of board.news) {      // out he walks: who he is. Or his lock is open
       const k = (opened ? 1.6 : 1.3) - life, [cx, cy, cw, ch] = cupOf(deck, f, slot), wide = Math.max(9 * s, Math.min(cw, 16 * s)) * (1 + Math.sin(Math.min(1, k * 2.2) * Math.PI / 2) * 0.5), face = picture(key, side), high = wide * face.height / face.width, r = wide * 0.52;
       const mx = Math.max(r + 3, Math.min(100 * s - r - 3, cx + cw / 2)), my = Math.min(TALL * s - r - 4 * s, cy + ch / 2 - Math.min(1, k * 2) * 2.5 * s), px = Math.max(11, 2.9 * s);
       bctx.globalAlpha = Math.min(1, life * 2.5);
       disc(bctx, opened ? '#c9b6ff' : '#ffd76a', mx, my, r);
       if (opened) { bctx.strokeStyle = '#fff'; bctx.lineWidth = 3; bctx.stroke(); }
       bctx.drawImage(face, mx - wide / 2, my - high / 2, wide, high);
-      if (men > 1) { disc(bctx, '#fff', mx + wide * 0.36, my - high * 0.42, 2.6 * s); bctx.fillStyle = '#8c1c14'; words(bctx, '×' + men, mx + wide * 0.36, my - high * 0.42, Math.max(13, 3.2 * s), 60); }
       if (opened) label('UNLOCKED', mx, my - r, px);
       label(UNIT_DEFS[key].name, mx, my + r, px);
       bctx.globalAlpha = 1;
@@ -470,7 +472,7 @@ function drawBoards() {
     // The mouse is on a cup: who that is, and how many balls he still takes
     if (boards.over?.side === side) {
       const { box: f, slot } = boards.over, key = deck.boxes[f].keys[slot], [cx, cy, cw] = cupOf(deck, f, slot);
-      label(UNIT_DEFS[key].name, cx + cw / 2, cy - 2.2 * s, Math.max(12, 3 * s), locked(board, key) ? { points: deck.locks[key] } : { balls: deck.price[key][0] - (board.cups[key] || 0), side });
+      label(UNIT_DEFS[key].name, cx + cw / 2, cy - 2.2 * s, Math.max(12, 3 * s), locked(board, key) ? { points: deck.locks[key] } : { balls: deck.price[key] - (board.cups[key] || 0), side });
     }
     bctx.restore();
   }

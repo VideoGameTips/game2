@@ -7,7 +7,7 @@ window.Sushi?.words({
   'Keys: A, D, S, W for the left board, arrows for the right one, P pauses.': '键盘：左边用 A、D、S，右边用方向键，W 和 ↑ 开锁，P 暂停。',
   'PAUSE': '暂停', 'GO ON': '继续', 'PAUSED': '暂停了', 'RESTART': '重来', 'SURE?': '真的重来？',
   'TAP HERE': '点这里', 'AUTO': '自动', 'MORE': '更多', 'CLOSE': '关上',
-  'THE LEFT BASE NUKES!': '左边基地放核弹！', 'THE RIGHT BASE NUKES!': '右边基地放核弹！', 'THE BASES CRACK!': '基地开始裂了！', 'A GIANT FOR LEFT': '左边来了个大家伙！', 'A GIANT FOR RIGHT': '右边来了个大家伙！',
+  'THE LEFT BASE NUKES!': '左边基地放核弹！', 'THE RIGHT BASE NUKES!': '右边基地放核弹！', 'THE BASES CRACK!': '基地开始裂了！', 'BOSS!': 'BOSS 来了！', 'A GIANT FOR LEFT': '左边来了个大家伙！', 'A GIANT FOR RIGHT': '右边来了个大家伙！',
   'Your side won!': '你帮的这边赢了！', 'Your side lost. Try again!': '你帮的这边输了，再来！',
   'You dropped the same on both sides: no win this time.': '两边放的球一样多，这局不算赢。',
   'LEFT': '帮左边', 'RIGHT': '帮右边', 'BALLS: ON': '来球：开', 'BALLS: OFF': '来球：关', 'MOVE: ON': '走动：开', 'MOVE: OFF': '走动：关', 'CANNONS: ON': '大炮：开', 'CANNONS: OFF': '大炮：关',
@@ -20,7 +20,7 @@ window.Sushi?.words({
   'ALL UNITS': '全部兵种', 'The stronger a unit is, the more balls its cup needs. A lock costs DEV points: tap it on the board.': '越厉害的兵，要的球越多。带锁的要用研发点开：在弹珠台上点那把锁。',
 
   // Faction war
-  'FACTION WAR': '阵营大战', 'One faction against another, five kinds of units each. Pick yours!': '一个阵营打一个阵营，每边只有 5 种兵。挑一个你喜欢的！', 'BIG BATTLE': '大混战', 'All nine factions on one board': '54 种兵全在一块弹珠台上',
+  'FACTION WAR': '阵营大战', 'One faction against another, nine kinds of units each. Pick yours!': '一个阵营打一个阵营，每边 9 种兵。挑一个你喜欢的！', 'BIG BATTLE': '大混战', 'All nine factions on one board': '54 种兵全在一块弹珠台上',
   'Iron': '铁甲军', 'Shadow': '暗影军', 'Volt': '闪电军', 'Fire': '烈火军', 'Sky': '天空军', 'Thunder': '雷霆军',
 
   // The units
