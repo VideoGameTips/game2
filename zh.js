@@ -2,20 +2,26 @@
 // sushigamelab.com is Chinese (docs/game-standard.md there). A line that is missing stays English.
 window.Sushi?.words({
   'Army Sim': '小人大战', 'LEFT BASE': '左边基地', 'RIGHT BASE': '右边基地', 'Units: {0}': '场上 {0} 个',
-  'Tap a ball board: the ball falls there and brings you units. Break the other base to win.': '点一下弹珠台，球从那里掉下去，就给你换来兵。打掉对面的基地就赢。',
-  'Keys: A, D, S for the left board, arrows for the right one, P pauses.': '键盘：左边用 A、D、S，右边用方向键，P 暂停。',
+  'Tap a ball board to drop a ball. Break the other base to win.': '点一下弹珠台，就掉一个球。打掉对面的基地就赢。',
+  'SPLIT makes two balls, SPAWN brings units, DEV gives points that open locks.': '掉进「分裂」变成两个球，「出兵」来一个兵，「研发」给点数，用来开锁。',
+  'Keys: A, D, S, W for the left board, arrows for the right one, P pauses.': '键盘：左边用 A、D、S，右边用方向键，W 和 ↑ 开锁，P 暂停。',
   'PAUSE': '暂停', 'GO ON': '继续', 'PAUSED': '暂停了', 'RESTART': '重来', 'SURE?': '真的重来？',
   'TAP HERE': '点这里', 'AUTO': '自动', 'MORE': '更多', 'CLOSE': '关上',
-  'THE LEFT BASE NUKES!': '左边基地放核弹！', 'THE RIGHT BASE NUKES!': '右边基地放核弹！', 'A GIANT FOR LEFT': '左边来了个大家伙！', 'A GIANT FOR RIGHT': '右边来了个大家伙！',
+  'THE LEFT BASE NUKES!': '左边基地放核弹！', 'THE RIGHT BASE NUKES!': '右边基地放核弹！', 'THE BASES CRACK!': '基地开始裂了！', 'A GIANT FOR LEFT': '左边来了个大家伙！', 'A GIANT FOR RIGHT': '右边来了个大家伙！',
   'Your side won!': '你帮的这边赢了！', 'Your side lost. Try again!': '你帮的这边输了，再来！',
   'You dropped the same on both sides: no win this time.': '两边放的球一样多，这局不算赢。',
   'LEFT': '帮左边', 'RIGHT': '帮右边', 'BALLS: ON': '来球：开', 'BALLS: OFF': '来球：关', 'MOVE: ON': '走动：开', 'MOVE: OFF': '走动：关', 'CANNONS: ON': '大炮：开', 'CANNONS: OFF': '大炮：关',
   'BEACON': '据点', 'LEFT SPAWN': '左边占了', 'RIGHT SPAWN': '右边占了',
-  'LEFT WINS!': '左边赢了！', 'RIGHT WINS!': '右边赢了！', 'Battle lasted {0}s': '打了 {0} 秒', 'PLAY AGAIN': '再来一局',
+  'LEFT WINS!': '左边赢了！', 'RIGHT WINS!': '右边赢了！', 'Battle lasted {0} min {1} s': '打了 {0} 分 {1} 秒', 'PLAY AGAIN': '再来一局',
 
-  // The board: what becomes of the ball, and the factions
-  'SPAWN': '出兵', 'Troops': '步兵', 'Elite': '精英', 'Energy': '能量', 'Heavy': '重武器', 'Tanks': '战车', 'Guns': '大炮', 'Planes': '飞机', 'Trucks': '运输', 'Helpers': '帮手',
-  'ALL UNITS': '全部兵种', 'The stronger a unit is, the more balls its cup needs.': '越厉害的兵，要的球越多。',
+  // The board: what becomes of the ball, the locks, and the factions
+  'SPLIT ×2': '分裂 ×2', 'SPAWN': '出兵', 'DEV': '研发', 'TAP THE LOCK': '点这把锁', 'UNLOCKED': '开锁了',
+  'Troops': '步兵', 'Elite': '精英', 'Energy': '能量', 'Heavy': '重武器', 'Tanks': '战车', 'Guns': '大炮', 'Planes': '飞机', 'Trucks': '运输', 'Helpers': '帮手',
+  'ALL UNITS': '全部兵种', 'The stronger a unit is, the more balls its cup needs. A lock costs DEV points: tap it on the board.': '越厉害的兵，要的球越多。带锁的要用研发点开：在弹珠台上点那把锁。',
+
+  // Faction war
+  'FACTION WAR': '阵营大战', 'One faction against another, five kinds of units each. Pick yours!': '一个阵营打一个阵营，每边只有 5 种兵。挑一个你喜欢的！', 'BIG BATTLE': '大混战', 'All nine factions on one board': '54 种兵全在一块弹珠台上',
+  'Iron': '铁甲军', 'Shadow': '暗影军', 'Volt': '闪电军', 'Fire': '烈火军', 'Sky': '天空军', 'Thunder': '雷霆军',
 
   // The units
   'Riot Shield': '盾兵', 'Pistol': '手枪兵', 'Assault Rifle': '步枪兵', 'Shotgun': '霰弹枪', 'RPG': '火箭筒', 'Sniper': '狙击手', 'Flamethrower APC': '喷火车',

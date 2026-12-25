@@ -1,28 +1,30 @@
-// THE BALL BOARD. Every soldier comes out of it. Each side has one, with three floors of pins:
+// THE BALL BOARD. Every soldier comes out of it. Each side has one. From top to bottom:
 //
-//   floor 1    ×2: the ball goes back up as two · SPAWN: it falls on to the next floor
-//   floor 2    which faction. From there the ball jumps down into the box of that faction
-//   the boxes  one for each faction, all of them open all the time. In it a cup for each of its six soldiers: it takes as many balls as the soldier
-//              is worth (PRICE), and when it is full he walks out
+//   three sections  SPLIT: the ball goes back up as two · SPAWN: it falls on to the soldiers · DEV: it becomes a point, and points open locks
+//   the factions    which of the nine. From there the ball jumps down into the box of that faction
+//   the boxes       a cup for each soldier: it takes as many balls as he is worth, and when it is full he walks out. The strong ones are locked at
+//                   first: a ball jumps off their lid and into a cup that is open
 //
-// Both sides get balls at the same pace: very slowly at first, then faster and faster. Whoever plays keeps up to RACK of them and says where each one
-// falls; the other side drops its own at random.
+// In a faction war each side has one faction only: SPAWN leads straight into its one big box with five cups.
+// The pins go to and fro and kick the balls away, and the bumpers throw them right across the board: nobody can say for sure where one will end.
+// Both sides get balls at the same pace: slowly at first, then faster and faster. Whoever plays keeps up to RACK of them, says where each one falls,
+// and which locks to open; the other side does all that at random.
 // The board is reckoned in measures of its own, 100 across and TALL down, in the steps of the battle: it is the same board on every screen.
 // Here is how the balls fall (boardStep) and how it looks (drawBoards). What a soldier is and does is in index.html.
 
-// Six soldiers in each faction, in the order they stand in its box.
+// Six soldiers in each faction, in the order they stand in its box: the strong ones, that are locked, on the right.
 const FACTIONS = {
   Troops: ['autorifle', 'pistol', 'riot', 'shotgun', 'grenadier', 'ar'],
   Elite: ['dmr', 'netlauncher', 'sfor', 'sniper', 'railgun', 'sniperelite'],
   Energy: ['energypistol', 'shockwave', 'empt', 'energyrifle', 'overcharger', 'adaptbot'],
   Heavy: ['hmg', 'atgun', 'javelin', 'gatling', 'mort', 'rpg'],
-  Tanks: ['scoutbike', 'fav', 'ifv', 'acar', 'flamethrower', 'tank'],
-  Guns: ['clusterarty', 'spg', 'soviet', 'artillery', 'flak', 'napalm'],
-  Planes: ['gunship', 'lightheli', 'fighter', 'zero', 'recon', 'ahcp'],
+  Tanks: ['scoutbike', 'fav', 'acar', 'ifv', 'flamethrower', 'tank'],
+  Guns: ['clusterarty', 'spg', 'flak', 'soviet', 'artillery', 'napalm'],
+  Planes: ['gunship', 'lightheli', 'recon', 'fighter', 'zero', 'ahcp'],
   Trucks: ['covertruck', 'truck', 'supt', 'transport', 'thcp', 'droneswarm'],
-  Helpers: ['ceng', 'medic', 'fortifier', 'aps', 'aa', 'shieldproj'],
+  Helpers: ['ceng', 'medic', 'aa', 'fortifier', 'aps', 'shieldproj'],
 };
-const FACTION = Object.keys(FACTIONS);
+const FACTION = Object.keys(FACTIONS), HUES = [212, 262, 186, 28, 95, 0, 205, 46, 330];                // a colour for each of them
 
 // How strong they are: measured, not guessed (thousands of battles between armies drawn at random, and what each kind added to its side).
 // [balls, how many come out]. The weak ones come two at a time for one ball, the strongest take eight. Who is not here: one ball, one of them.
@@ -36,41 +38,61 @@ const PRICE = {
   ahcp: [6, 1], thcp: [6, 1],
   droneswarm: [8, 1],
 };
-// Ten balls for every one that stands above: soldiers came out far too fast (also 25 December)
-const TIMES = 10;
-const priceOf = key => { const [balls, men] = PRICE[key] || [1, 1]; return [balls * TIMES, men]; };
 // The grade is what one of them is worth: from D to S
-const gradeOf = key => { const [balls, men] = priceOf(key), worth = balls / TIMES / men; return worth >= 5 ? 'S' : worth >= 3 ? 'A' : worth >= 2 ? 'B' : worth >= 1 ? 'C' : 'D'; };
-
-const BALL = 1.3, PIN = 0.55, FALL = 95, BOUNCE = 0.3;
-const START = 2, RACK = 10, SLOWEST = 10, FASTEST = 1.6, SPEEDS_UP = 240;       // seconds from ball to ball: at first, and after four minutes
+const gradeOf = ([balls, men]) => { const worth = balls / men; return worth >= 5 ? 'S' : worth >= 3 ? 'A' : worth >= 2 ? 'B' : worth >= 1 ? 'C' : 'D'; };
+// Locked when a battle begins, and how many points of DEV it takes to open: all from grade B up, the thick armour, and the best of every other box
+const LOCKS = {
+  ar: 3, sfor: 3, sniper: 3, adaptbot: 3, javelin: 3, gatling: 3, mort: 3, ifv: 3, artillery: 3, fighter: 3, zero: 3, shieldproj: 3,
+  railgun: 6, sniperelite: 6, rpg: 6, flamethrower: 6, tank: 6, napalm: 6,
+  ahcp: 10, transport: 10, thcp: 10, droneswarm: 10,
+};
+const BALL = 1.3, PIN = 0.9, BUMPER = 2.5, FALL = 95, BOUNCE = 0.3, KICK = 24, ASIDE = 1.8, TIRES = 0.9;
+const START = 2, RACK = 10, SLOWEST = 4, FASTEST = 0.8, SPEEDS_UP = 240;       // seconds from ball to ball: at first, and after four minutes
 const pace = time => SLOWEST * (FASTEST / SLOWEST) ** Math.min(1, time / SPEEDS_UP);
-// How many balls there may be on one board. More than that, and ×2 lets the ball through as it is: at first no single ball becomes a whole army
-const most = time => 3 + 37 * Math.min(1, time / SPEEDS_UP);
-const APART = 100 / 16;
-// The slots of floor 1 and how wide they are. Right above each ×2 a pin is missing: who aims well falls straight in, 8 times out of 10. At random it is 1 in 3
-const FIRST = [['SPAWN', 22], ['×2', 6], ['SPAWN', 19], ['×2', 6], ['SPAWN', 19], ['×2', 6], ['SPAWN', 22]];
-const firstAt = x => { let i = 0; for (let to = FIRST[0][1]; i < FIRST.length - 1 && x >= to; to += FIRST[++i][1]); return i; };
-// The box of a faction: it is reckoned from its own corner. Where it stands on the board is only a matter of the picture: boxAt()
-const BOX = { wide: 100 / 3, high: 9.8, wall: 0.5 }, CUP = (BOX.wide - 2 * BOX.wall) / 6;
-// A floor: its walls, its rows of pins (how deep, and where in the row they stand), and how deep its slots begin
-const pinRow = (y, from, apart, to) => [y, Array.from({ length: Math.ceil((to - from) / apart - 1e-6) }, (_, i) => from + i * apart)];
+const MANY = 40;                                                               // with so many balls on one board, SPLIT lets the next one through as it is
+// The sections of floor 1: from where to where
+const FIRST = [['SPLIT', 0, 28], ['SPAWN', 28, 72], ['DEV', 72, 100]];
+// What a section does. When there is nothing left to open, DEV is one more SPAWN
+const sectionOf = (board, slot) => FIRST[slot][0] === 'DEV' && !allLocked(board).length ? 'SPAWN' : FIRST[slot][0];
+// A row of pins: how deep it is, how thick and how far apart they are and where the first one stands; how far they go to each side, and in how many
+// seconds there and back. Bumpers throw a ball right across the board
+const pinRow = (y, size, from, apart, to, sway = 0, secs = 1) => ({ y, size, sway, secs, pins: Array.from({ length: Math.ceil((to - from) / apart - 1e-6) }, (_, i) => from + i * apart) });
+const swayed = (row, time) => row.sway * Math.sin(time / row.secs * 2 * Math.PI);
+// A floor: its walls, its rows of pins, and how deep its slots begin
+const APART = 100 / 12, small = (y, shift, secs) => pinRow(y, PIN, -APART * (1 + shift), APART, 109, APART / 2, secs);
 const FLOORS = [
-  { top: 3.5, left: 0, right: 100, slots: 20, pins: [pinRow(8, APART / 2, APART, 100), pinRow(12.2, APART, APART, 100), pinRow(16.4, APART / 2, APART, 100)] },
-  { top: 24.5, left: 0, right: 100, slots: 35.8, pins: [pinRow(28.2, APART / 2, APART, 100), pinRow(32.4, APART, APART, 100)] },
-  { top: 0, left: BOX.wall, right: BOX.wide - BOX.wall, slots: 4.4, pins: [pinRow(4, BOX.wall + CUP, CUP, BOX.wide - CUP / 2)] },
+  { top: 3.5, lid: 1.4, left: 0, right: 100, slots: 20.6, rows: [small(7.2, 0, 3.1), pinRow(11.9, BUMPER, 10, 20, 100, 7.2, 4.7), small(16.6, 0.5, -3.7), pinRow(19.7, 0.55, 28, 44, 100)] },
+  { top: 26, lid: 26, left: 0, right: 100, slots: 32.6, rows: [small(29.4, 0, 3.3)] },
 ];
-FLOORS[0].pins[1][1] = FLOORS[0].pins[1][1].filter(x => x % 25);
+// A box and its cups, reckoned from its own corner. at: where they stand on the board
+const boxOf = (wide, high, cups, wall, slots, rows, at) => ({ wide, high, cups, wall, cup: (wide - 2 * wall) / cups, at, floor: { top: 0, lid: 0, left: wall, right: wide - wall, slots, rows } });
+const NINE = boxOf(100 / 3, 12.6, 6, 0.5, 4.4, [], f => [Math.floor(f / 3) * NINE.wide, 37.6 + f % 3 * (NINE.high + 0.6)]);      // three below each other, under the three factions that lead there
+NINE.floor.rows.push(pinRow(4, 0.55, NINE.wall + NINE.cup, NINE.cup, NINE.wide - NINE.cup / 2));
+const ONE = boxOf(100, 50.4, 5, 1, 13, [small(3.8, 0, 3.3), small(8.4, 0.5, -3.9)], () => [0, 26.6]);
+// What is on a board: its boxes, what a cup takes [balls, how many come out], and which are locked (points)
+const ALL = { name: 'BIG BATTLE', shape: NINE, boxes: FACTION.map((name, i) => ({ name, hue: HUES[i], keys: FACTIONS[name] })), price: Object.fromEntries(Object.values(FACTIONS).flat().map(key => [key, PRICE[key] || [1, 1]])), locks: LOCKS };
 
-function newBoard(side, cups = {}) {
-  return { side, rack: START, next: SLOWEST, every: SLOWEST, aim: 50, touched: false, balls: [], cups: { ...cups }, shows: [], news: [] };
-}
-// What is in the cups when a battle begins, the same for both sides. If they were empty, nobody would come out for four minutes: there are 54 of
-// them. So one is almost full, the next a little less, and so on down to an empty one, and from the first ball on it is one soldier for every ten.
-function firstCups() {
-  const keys = Object.values(FACTIONS).flat(), all = keys.length, cups = {};
-  for (let i = all; i--;) { const [key] = keys.splice(Math.floor(Math.random() * keys.length), 1); cups[key] = Math.floor((i + Math.random()) / all * priceOf(key)[0]); }
-  return cups;
+// A faction war: each side has one of these factions, and only its five. Two ordinary soldiers, then something that drives, something that flies or a
+// soldier who can do more: the stronger, the more balls. [balls, how many come out, how many times as strong as usual, can they shoot at what flies].
+// Measured like the prices above, and faction against faction, until none was much better than another
+const WAR = Object.entries({
+  Iron: [212, { pistol: [1, 2, 1.1], shotgun: [2, 3], rpg: [4, 1, 2.3, true], lightheli: [6, 2, 2.6], tank: [8, 1, 10] }],
+  Shadow: [265, { dmr: [1, 2, 1.2, true], netlauncher: [2, 4, 2], fav: [4, 2, 2.5], sniperelite: [6, 2, 2], thcp: [8, 2, 2.6] }],
+  Volt: [184, { energypistol: [1, 3], energyrifle: [2, 4], recon: [4, 2, 3], railgun: [6, 2, 3.2], droneswarm: [8, 1] }],
+  Fire: [14, { grenadier: [1, 2], overcharger: [2, 4, 1, true], flamethrower: [4, 2, 2.5], zero: [6, 2, 1.25], napalm: [8, 1, 4] }],
+  Sky: [198, { autorifle: [1, 3, 1.6], medic: [2, 3], javelin: [4, 2, 2.3], fighter: [6, 2, 1.4], ahcp: [8, 1, 1.1] }],
+  Thunder: [44, { hmg: [1, 3, 1.2], mort: [2, 1], gunship: [4, 2], artillery: [6, 2], soviet: [8, 1, 2.6] }],
+}).map(([name, [hue, price]]) => {
+  const keys = Object.keys(price);
+  return { name, shape: ONE, boxes: [{ name, hue, keys }], price, locks: { [keys[2]]: 3, [keys[3]]: 6, [keys[4]]: 10 } };
+});
+
+const locked = (board, key) => key in board.deck.locks && !board.open[key];
+const allLocked = board => Object.keys(board.deck.locks).filter(key => !board.open[key]);
+const floorOf = (board, ball) => ball.floor === 2 ? board.deck.shape.floor : FLOORS[ball.floor];
+
+function newBoard(side, deck = ALL) {
+  return { side, deck, rack: START, next: SLOWEST, every: SLOWEST, aim: 50, touched: false, balls: [], cups: {}, dev: 0, open: {}, wants: null, waits: 0, chose: false, shows: [], news: [] };
 }
 // A ball of this side falls at x (0 to 100). byHand: somebody plays this side from now on, and has a few balls to begin with
 function dropBall(board, x, byHand = false) {
@@ -81,10 +103,35 @@ function dropBall(board, x, byHand = false) {
   return true;
 }
 const newBall = (x, y, floor) => ({ x, y, vx: (Math.random() - 0.5) * 6, vy: 0, floor });
-// It leaves the pins for a moment and flies to x, y of another floor
-const fly = (ball, x, y, floor, secs) => Object.assign(ball, { from: [ball.x, ball.y], to: [x, y], floor, flies: secs, flight: secs });
+// It leaves the pins for a moment and flies to x, y of another floor, or of the same box
+const fly = (ball, x, y, floor, secs) => Object.assign(ball, { from: [ball.x, ball.y, ball.floor], to: [x, y], floor, flies: secs, flight: secs });
 
-// One step of the board. out(key, men): a soldier walks out. shut: no balls come in for now, those on the board go on falling.
+// Points open a lock: from now on balls fall into that cup
+function openLock(board, key) {
+  const { boxes, locks } = board.deck, box = boxes.findIndex(({ keys }) => keys.includes(key));
+  if (!locked(board, key) || board.dev < locks[key]) return false;
+  board.dev -= locks[key]; board.open[key] = true; board.wants = null; board.waits = 0;
+  board.news.push({ box, slot: boxes[box].keys.indexOf(key), key, opened: true, left: 1.6 });
+  return true;
+}
+// Nobody plays this side: it makes up its mind which lock to open next, rather one of the cheaper ones, and saves for it.
+// The same for somebody who plays, but has never opened a lock: after some seconds he sees how it goes.
+function develop(board, dt) {
+  const shut = allLocked(board), { locks } = board.deck;
+  if (!shut.length) return;
+  if (board.touched) {
+    const least = Math.min(...shut.map(key => locks[key]));
+    if (board.chose || board.dev < least || (board.waits += dt) < 12) return;
+    openLock(board, shut.find(key => locks[key] === least));
+    return;
+  }
+  const one = () => shut[Math.floor(Math.random() * shut.length)], [a, b] = [one(), one()];
+  board.wants ??= locks[a] < locks[b] ? a : b;
+  openLock(board, board.wants);
+}
+
+// One step of the board. out(key, men, ...): so many soldiers walk out, and the rest of what the price says about them.
+// shut: no balls come in for now, those on the board go on falling.
 function boardStep(board, dt, time, out, shut = false) {
   // Balls come in. Nobody plays this side, or its rack is full: one falls by itself.
   if (!shut) board.next -= dt;
@@ -93,6 +140,7 @@ function boardStep(board, dt, time, out, shut = false) {
     if (board.rack < RACK) board.rack++; else dropBall(board, 5 + Math.random() * 90), board.rack++;
   }
   if (!shut && !board.touched && board.rack >= 1) dropBall(board, 5 + Math.random() * 90);
+  develop(board, dt);
   for (const list of [board.shows, board.news]) for (let i = list.length; i--;) if ((list[i].left -= dt) <= 0) list.splice(i, 1);
 
   for (const ball of board.balls) if (ball.flies > 0) {
@@ -101,55 +149,86 @@ function boardStep(board, dt, time, out, shut = false) {
   board.balls = board.balls.filter(ball => !ball.gone);
 }
 function fall(board, ball, dt, out, time) {
-  const floor = FLOORS[ball.floor], before = ball.y, touch = BALL + PIN, left = floor.left + BALL, right = floor.right - BALL;
+  const floor = floorOf(board, ball), before = ball.y, left = floor.left + BALL, right = floor.right - BALL;
   ball.vy += FALL * dt;
   ball.x += ball.vx * dt; ball.y += ball.vy * dt;
   if (ball.x < left) { ball.x = left; ball.vx = Math.abs(ball.vx) * 0.6; } else if (ball.x > right) { ball.x = right; ball.vx = -Math.abs(ball.vx) * 0.6; }
-  for (const [y, row] of floor.pins) if (Math.abs(ball.y - y) < touch) for (const x of row) {
-    const dx = ball.x - x, dy = ball.y - y, d = Math.hypot(dx, dy) || 0.01;
-    if (d >= touch) continue;
-    const nx = dx / d, ny = dy / d, into = ball.vx * nx + ball.vy * ny;
-    ball.x = x + nx * touch; ball.y = y + ny * touch;
-    if (into < 0) {
-      ball.vx -= (1 + BOUNCE) * into * nx; ball.vy -= (1 + BOUNCE) * into * ny;
-      ball.vx += (Math.random() - 0.5) * 7;                // no ball stands still on a pin
-    }
-  }
-  if (!(before < floor.slots && ball.y >= floor.slots)) return;
+  if (ball.y < floor.lid && ball.vy < 0) { ball.y = floor.lid; ball.vy *= -0.4; }
+  floor.rows.forEach((row, n) => {
+    const touch = BALL + row.size;
+    if (ball.flies || Math.abs(ball.y - row.y) >= touch) return;
+    const away = swayed(row, time), pushes = (away - swayed(row, time - dt)) / dt;
+    row.pins.forEach((at, i) => {
+      const x = at + away, dx = ball.x - x, dy = ball.y - row.y, d = Math.hypot(dx, dy) || 0.01;
+      if (d >= touch || ball.flies) return;
+      if (row.size === BUMPER && (ball.flung || 0) < 3) return fling(board, ball, n, i, dx);
+      const nx = dx / d, ny = dy / d, into = (ball.vx - pushes) * nx + ball.vy * ny;
+      ball.x = x + nx * touch; ball.y = row.y + ny * touch;
+      if (into >= 0) return;
+      // It bounces. (No ball stands still on a pin.) A pin that moves kicks it away as well, more to the side than up, and each time a little less
+      const kick = row.sway ? KICK * (0.3 + 0.7 * Math.random()) * TIRES ** (ball.kicks = (ball.kicks || 0) + 1) : 0;
+      ball.vx += (1 + BOUNCE) * -into * nx + kick * nx * ASIDE + (Math.random() - 0.5) * 7; ball.vy += (1 + BOUNCE) * -into * ny + kick * ny;
+      if (row.sway && into < -4) board.shows.push({ floor: ball.floor, row: n, pin: i, left: 0.2 });
+    });
+  });
 
-  // It has come to the slots
-  if (ball.floor === 0) {
-    const slot = firstAt(ball.x); board.shows.push({ floor: 0, slot, left: 0.35 });
-    if (FIRST[slot][0] === 'SPAWN' || board.balls.length >= most(time)) { ball.floor = 1; ball.vx *= 0.5; ball.vy *= 0.6; return; }
-    const twin = { ...ball };
-    for (const one of [ball, twin]) fly(one, 8 + Math.random() * 84, FLOORS[0].top + 1, 0, 0.45);
-    board.balls.push(twin);
-  } else if (ball.floor === 1) {
+  if (ball.flies) return;
+  if (ball.floor === 2) return inBox(board, ball, floor, before, out);
+  if (!(before < floor.slots && ball.y >= floor.slots)) return;
+  if (ball.floor === 1) {
     const slot = Math.min(FACTION.length - 1, Math.floor(ball.x / 100 * FACTION.length));
     board.shows.push({ floor: 1, slot, left: 0.35 });
     ball.box = slot;
-    fly(ball, FLOORS[2].left + BALL + Math.random() * (FLOORS[2].right - FLOORS[2].left - 2 * BALL), FLOORS[2].top, 2, 0.4 + slot % 3 * 0.08);
-  } else {
-    const slot = Math.max(0, Math.min(5, Math.floor((ball.x - BOX.wall) / CUP))), key = FACTIONS[FACTION[ball.box]][slot], [balls, men] = priceOf(key);
-    ball.gone = true;
-    board.cups[key] = (board.cups[key] || 0) + 1;
-    board.shows.push({ floor: 2, box: ball.box, slot, left: 0.35 });
-    if (board.cups[key] < balls) return;
-    board.cups[key] = 0;
-    board.news.push({ box: ball.box, slot, key, men, left: 1.3 });
-    out(key, men);
+    fly(ball, inside(NINE.floor, Math.random()), 0, 2, 0.4 + slot % 3 * 0.08);
+    return;
   }
+  // Floor 1: one of the three sections
+  const slot = FIRST.findIndex(([, , to]) => ball.x < to), [, from, to] = FIRST[slot], what = sectionOf(board, slot);
+  board.shows.push({ floor: 0, slot, left: 0.35 });
+  if (what === 'DEV') { board.dev++; ball.gone = true; }
+  else if (what === 'SPLIT' && board.balls.length < MANY) {
+    const twin = { ...ball };
+    for (const one of [ball, twin]) one.kicks = one.flung = 0, fly(one, 8 + Math.random() * 84, floor.top + 1, 0, 0.45);
+    board.balls.push(twin);
+  } else {      // from the section it spreads over all that is below
+    const x = (ball.x - from) / (to - from);
+    if (board.deck.boxes.length > 1) fly(ball, inside(FLOORS[1], x), FLOORS[1].top, 1, 0.3);
+    else { ball.box = 0; fly(ball, inside(board.deck.shape.floor, x), 0, 2, 0.3); }
+  }
+}
+const inside = (floor, x) => floor.left + BALL + x * (floor.right - floor.left - 2 * BALL);      // a place in it, x from 0 to 1
+// A bumper throws it far away, to the side on which it was hit
+function fling(board, ball, row, pin, dx) {
+  const room = dx > 0 ? 96 - ball.x : ball.x - 4, way = (room > 12 ? 1 : -1) * (dx > 0 ? 1 : -1), most = way > 0 ? 96 - ball.x : ball.x - 4;
+  board.shows.push({ floor: 0, row, pin, left: 0.3 }); ball.flung = (ball.flung || 0) + 1;
+  fly(ball, ball.x + way * (8 + Math.random() * (most - 8)), FLOORS[0].top, 0, 0.5);
+}
+// In the box of a faction it comes to a cup
+function inBox(board, ball, floor, before, out) {
+  const { shape, boxes, price } = board.deck, { keys } = boxes[ball.box], slot = Math.max(0, Math.min(shape.cups - 1, Math.floor((ball.x - shape.wall) / shape.cup))), key = keys[slot], [balls, men, ...how] = price[key];
+  if (locked(board, key)) {      // a lid: it jumps off it
+    if (ball.y < floor.slots - BALL) return;
+    const open = keys.map((_, n) => n).filter(n => !locked(board, keys[n])), to = open[Math.floor(Math.random() * open.length)];
+    board.shows.push({ floor: 2, box: ball.box, slot, left: 0.35 });
+    fly(ball, shape.wall + (to + 0.5) * shape.cup, floor.slots - 1, 2, 0.26 + 0.04 * Math.abs(to - slot));
+    return;
+  }
+  if (!(before < floor.slots && ball.y >= floor.slots)) return;
+  ball.gone = true;
+  board.cups[key] = (board.cups[key] || 0) + 1;
+  board.shows.push({ floor: 2, box: ball.box, slot, left: 0.35 });
+  if (board.cups[key] < balls) return;
+  board.cups[key] = 0;
+  board.news.push({ box: ball.box, slot, key, men, left: 1.3 });
+  out(key, men, ...how);
 }
 
 // ── How it looks ──────────────────────────────────────────────────────────────
 // Both boards side by side where there is room, otherwise only the one of your side. The strip above them, as high as the bar of
 // the site that lies over it at first, shows the balls that are kept.
-const STRIP = 50, TALL = 72.3;
-const HUES = [212, 262, 186, 28, 95, 0, 205, 46, 330];                // a colour for each faction
-// Where the box of a faction stands: three below each other, under the three slots of floor 2 that lead there
-const boxAt = f => [Math.floor(f / 3) * BOX.wide, 41 + f % 3 * (BOX.high + 0.6)];
-const GLASS = { top: 4.5, high: BOX.high - 5 };                        // a cup, in its box
-const boards = { canvas: document.getElementById('board'), w: 0, h: 0, sharp: 1, s: 1, at: [], plates: {}, ball: [], aims: [null, null], levels: [{}, {}], over: null };
+const STRIP = 50, TALL = 77.4, DEEP = 5;                               // DEEP: how high a section is
+const COLORS = { SPLIT: ['#ffe07a', '#e99a12', '#3a2400'], SPAWN: ['#43c981', '#14703e', '#fff'], DEV: ['#a487ff', '#5a31cf', '#fff'] };
+const boards = { canvas: document.getElementById('board'), w: 0, h: 0, sharp: 1, s: 1, at: [], art: {}, ball: [], aims: [null, null], levels: [{}, {}], over: null };
 const bctx = boards.canvas.getContext('2d');
 function fitBoards() {
   const { canvas } = boards, w = canvas.clientWidth, h = canvas.clientHeight;
@@ -157,19 +236,29 @@ function fitBoards() {
   const two = w >= 700, middle = two && w >= 900 ? 160 : 0, wide = two ? (w - middle) / 2 : w, sharp = Math.min(2, devicePixelRatio || 1, Math.sqrt(4e6 / (w * h)));
   const s = Math.min((h - STRIP - 6) / TALL, (wide - 14) / 100), y = STRIP + Math.max(0, (h - STRIP - 6 - TALL * s) / 2);
   const place = (side, from) => ({ side, x: from + wide / 2 - 50 * s, y, rack: from + wide / 2 });
-  Object.assign(boards, { w, h, sharp, s, plates: {}, at: two ? [place(0, 0), place(1, w - wide)] : [place(activeSide, 0)] });
+  Object.assign(boards, { w, h, sharp, s, art: {}, at: two ? [place(0, 0), place(1, w - wide)] : [place(activeSide, 0)] });
   // The round buttons of the site and of the game are in the strip as well: left 58 pixels, right 108
   if (!two) boards.at[0].rack = ((canvas.offsetLeft ? 8 : 58) + w - 108) / 2;
   else if (!middle) { boards.at[0].rack = (58 + w / 2) / 2; boards.at[1].rack = (w / 2 + w - 108) / 2 - 24; }
   canvas.width = Math.round(w * sharp); canvas.height = Math.round(h * sharp);
-  boards.ball = [['#d6f0ff', '#3aa0f5', '#0c4a94'], ['#ffe0da', '#f2604f', '#8c1c14']].map(colors => {      // a ball of each side
-    const c = document.createElement('canvas'), r = BALL * s * sharp, n = c.width = c.height = Math.ceil(r * 2 + 2), b = c.getContext('2d'), g = b.createRadialGradient(n / 2 - r * 0.35, n / 2 - r * 0.4, r * 0.1, n / 2, n / 2, r);
-    colors.forEach((color, i) => g.addColorStop([0, 0.45, 1][i], color));
-    b.fillStyle = g; b.beginPath(); b.arc(n / 2, n / 2, r, 0, Math.PI * 2); b.fill();
-    return c;
-  });
+  boards.ball = [0, 1].map(side => art('ball ' + side, BALL * 2 * s + 1, BALL * 2 * s + 1, (c, n) => marble(c, side, n / 2, n / 2, BALL * s)));
 }
-addEventListener('sgl:langchange', () => { boards.plates = {}; });      // the words on them
+// Other words or other boxes on them: paint anew. The old pictures are made empty, for an old iPad has little room for pictures
+function repaint() { for (const name in boards.art) if (!/^ball/.test(name)) { boards.art[name].width = 0; delete boards.art[name]; } }
+addEventListener('sgl:langchange', repaint);
+
+// Something that is drawn again and again: painted once for this size of the boards, w × h pixels
+function art(name, w, h, paint) {
+  return boards.art[name] ??= (() => {
+    const el = document.createElement('canvas'), c = el.getContext('2d'), { sharp } = boards;
+    el.width = Math.ceil(w * sharp); el.height = Math.ceil(h * sharp);
+    c.scale(sharp, sharp); c.imageSmoothingQuality = 'high';
+    paint(c, w, h);
+    return el;
+  })();
+}
+// with its middle at x, y
+function stamp(el, x, y, k = 1) { const w = el.width / boards.sharp * k, h = el.height / boards.sharp * k; bctx.drawImage(el, x - w / 2, y - h / 2, w, h); }
 const said = text => window.Sushi?.say?.(text) ?? text;
 // Words in the middle of x, y, never wider than max
 function words(c, text, x, y, px, max) {
@@ -178,86 +267,123 @@ function words(c, text, x, y, px, max) {
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(all, x, y, max * 1.04);
 }
 const box = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); };      // an old iPad has no round corners
+// a ball of each side
+function marble(c, side, x, y, r) {
+  const g = c.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+  (side ? ['#ffe0da', '#f2604f', '#8c1c14'] : ['#d6f0ff', '#3aa0f5', '#0c4a94']).forEach((color, i) => g.addColorStop([0, 0.45, 1][i], color));
+  disc(c, g, x, y, r);
+}
 // A cup, seen from the side: how full, from 0 to 1
 function glass(c, x, y, w, h, full = 1) {
   const top = y + h * (1 - full), r = Math.min(w * 0.28, h * full);
   c.beginPath(); c.moveTo(x, top); c.lineTo(x, y + h - r); c.quadraticCurveTo(x, y + h, x + r, y + h); c.lineTo(x + w - r, y + h); c.quadraticCurveTo(x + w, y + h, x + w, y + h - r); c.lineTo(x + w, top);
 }
-// who stands in the cup
-function inCup(c, key, side, x, y, w, h) {
-  const art = picture(key, side), wide = Math.min(w * 0.9, h * 0.84 * art.width / art.height), high = wide * art.height / art.width;
-  c.drawImage(art, x + (w - wide) / 2, y + (h - high) * 0.62, wide, high);
+// Where a cup is on its board, in pixels: x, y, w, h
+function cupOf({ shape }, f, n) {
+  const { s } = boards, [x, y] = shape.at(f), { slots } = shape.floor;
+  return [(x + shape.wall + n * shape.cup) * s + 1, (y + slots + 0.1) * s, shape.cup * s - 2, (shape.high - slots - 0.6) * s];
 }
-// A board with everything that stands still, for a side: painted once
-function plate(side) {
-  return boards.plates[side] ??= (() => {
-    const { s, sharp } = boards, el = document.createElement('canvas'), c = el.getContext('2d'), px = Math.max(10, Math.min(18, 3.1 * s));
-    el.width = Math.ceil(100 * s * sharp); el.height = Math.ceil(TALL * s * sharp);
-    c.scale(sharp, sharp); c.imageSmoothingQuality = 'high';
+// who stands in it. Under him his name, if there is room
+function inCup(c, key, side, [x, y, w, h]) {
+  const named = w > 40, below = named ? Math.min(22, h * 0.2) : h * 0.4, art = picture(key, side), high = h - below, wide = Math.min(w * 0.94, high * 0.9 * art.width / art.height), tall = wide * art.height / art.width;
+  c.drawImage(art, x + (w - wide) / 2, y + (high - tall) * (named ? 0.36 : 0.5), wide, tall);
+  if (named) { c.fillStyle = side ? '#4a1616' : '#16204a'; words(c, UNIT_DEFS[key].name, x + w / 2, y + h - below * 0.62, Math.min(16, below * 0.72), w - 8); }
+}
+// The padlock on a cup that is shut, and the points it takes. ready: there are enough of them
+function padlock(c, x, y, w, points, ready) {
+  const h = w * 0.74, r = w * 0.27;
+  c.lineWidth = w * 0.15; c.strokeStyle = ready ? '#fff3c4' : '#c9c4ee'; c.beginPath(); c.moveTo(x - r, y); c.lineTo(x - r, y - h * 0.12); c.arc(x, y - h * 0.12, r, Math.PI, 0); c.lineTo(x + r, y); c.stroke();
+  box(c, x - w / 2, y, w, h, w * 0.2); c.fillStyle = shades(c, 0, y, 0, y + h, ...(ready ? ['#ffe48a', '#f0a51a'] : ['#8c72f0', '#4b2bb3'])); c.fill();
+  c.fillStyle = ready ? '#3a2400' : '#fff'; words(c, String(points), x, y + h * 0.54, w * 0.68, w * 0.9);
+}
+// A wheel with teeth: the sign of DEV
+function gear(c, x, y, r, color) {
+  c.fillStyle = color; c.beginPath();
+  for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8 - 0.2, far = i % 4 < 2 ? r : r * 0.74; c.lineTo(x + Math.cos(a) * far, y + Math.sin(a) * far); c.lineTo(x + Math.cos(a + 0.36) * far, y + Math.sin(a + 0.36) * far); }
+  c.closePath(); c.arc(x, y, r * 0.34, 0, Math.PI * 2, true); c.fill();
+}
+// A board with everything that stands still, for a side
+function plate(board) {
+  const { side, deck } = board, { s } = boards, done = !allLocked(board).length;
+  return art(`plate ${side} ${deck.name} ${done}`, 100 * s, TALL * s, c => {
+    const px = Math.max(10, Math.min(18, 3.1 * s)), { shape } = deck;
     box(c, 1, 1, 100 * s - 2, TALL * s - 2, 2.2 * s);
     c.fillStyle = shades(c, 0, 0, 0, TALL * s, side ? '#4a1826' : '#17296a', side ? '#200b15' : '#0b1438'); c.fill();
     c.strokeStyle = side ? '#ff8a7a' : '#6cc4ff'; c.lineWidth = 2; c.stroke();
     c.save(); c.clip();
-    const pins = (floor, dx = 0, dy = 0) => { for (const [y, row] of floor.pins) for (const x of row) {
-      c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc((x + dx) * s + 1, (y + dy) * s + 1.5, PIN * s * 1.1, 0, 7); c.fill();
-      c.fillStyle = '#e7ecff'; c.beginPath(); c.arc((x + dx) * s, (y + dy) * s, PIN * s, 0, 7); c.fill();
-    } };
-    pins(FLOORS[0]); pins(FLOORS[1]);
-    // floor 1: what becomes of the ball
-    let x = 0;
-    for (const [what, wide] of FIRST) {
-      const twice = what === '×2', y = FLOORS[0].slots * s, h = 4.3 * s;
-      c.fillStyle = twice ? shades(c, 0, y, 0, y + h, '#ffe48a', '#f0a81e') : shades(c, 0, y, 0, y + h, '#3fbf79', '#187a45');
-      box(c, x * s + 1.5, y, wide * s - 3, h, 4); c.fill();
-      c.fillStyle = twice ? '#3a2400' : '#fff';
-      words(c, what, (x + wide / 2) * s, y + h / 2, px * (twice ? 1.15 : 0.95), wide * s - (twice ? 5 : 8));
-      x += wide;
-    }
-    const each = 100 / FACTION.length;
-    FACTION.forEach((name, i) => {
-      // floor 2: the factions
-      const y = FLOORS[1].slots * s, h = 4.4 * s, hue = HUES[i];
-      c.fillStyle = shades(c, 0, y, 0, y + h, `hsl(${hue} 62% 48%)`, `hsl(${hue} 66% 30%)`);
-      box(c, i * each * s + 1, y, each * s - 2, h, 4); c.fill();
-      c.fillStyle = '#fff'; words(c, name, (i + 0.5) * each * s, y + h / 2, px * 0.92, each * s - 5);
-      // its box, with a cup for each of its soldiers. The lines on a cup: one for every ten balls
-      const [bx, by] = boxAt(i), left = bx * s, top = by * s;
-      box(c, left + 1.5, top, BOX.wide * s - 3, BOX.high * s, 1.3 * s);
-      c.fillStyle = shades(c, 0, top, 0, top + BOX.high * s, `hsl(${hue} 58% 30%)`, `hsl(${hue} 60% 17%)`); c.fill();
+    // the three sections, each with its colour up to the top
+    const { slots } = FLOORS[0], foot = slots + DEEP;
+    FIRST.forEach(([, from, to], i) => {
+      const what = sectionOf(board, i), [light, dark, ink] = COLORS[what], x = from * s, w = (to - from) * s, y = slots * s, h = DEEP * s, mid = y + h * 0.53, big = Math.min(h * 0.74, 24);
+      c.globalAlpha = 0.62; c.fillStyle = shades(c, 0, 0, 0, y, 'rgba(0,0,0,0)', dark); c.fillRect(x, 0, w, y); c.globalAlpha = 1;
+      c.fillStyle = shades(c, 0, y, 0, y + h, light, dark); box(c, x + 2, y, w - 4, h, 1.2 * s); c.fill();
+      c.fillStyle = ink;
+      if (what === 'DEV') { gear(c, x + h * 0.72, mid, h * 0.36, '#fff'); c.fillStyle = ink; words(c, 'DEV', x + (w - h) / 2 + h * 0.4, mid, big, w - 2.6 * h); }
+      else if (what === 'SPLIT') words(c, 'SPLIT ×2', x + w / 2, mid, big, w - 10);
+      else { words(c, 'SPAWN', x + w / 2, mid, big, w - 2.6 * h); for (const d of [-1, 1]) { const ax = x + w / 2 + d * (w / 2 - h * 0.75), r = h * 0.24; c.beginPath(); c.moveTo(ax - r, mid - r * 0.6); c.lineTo(ax + r, mid - r * 0.6); c.lineTo(ax, mid + r * 0.9); c.fill(); } }
+    });
+    for (const [, , x] of FIRST.slice(0, 2)) { box(c, (x - 0.55) * s, (slots - 1.45) * s, 1.1 * s, (DEEP + 1.45) * s, 0.55 * s); c.fillStyle = '#e7ecff'; c.fill(); }      // the posts between them
+    // from SPAWN it goes on over the whole width
+    const [, from, to] = FIRST[1], under = deck.boxes.length > 1 ? FLOORS[1].slots : shape.at(0)[1] + shape.floor.slots;
+    c.fillStyle = shades(c, 0, foot * s, 0, under * s, 'rgba(67,201,129,.55)', 'rgba(67,201,129,0)'); c.beginPath(); c.moveTo(from * s, foot * s); c.lineTo(to * s, foot * s); c.lineTo(100 * s, (foot + 4) * s); c.lineTo(100 * s, under * s); c.lineTo(0, under * s); c.lineTo(0, (foot + 4) * s); c.fill();
+    const each = 100 / deck.boxes.length;
+    deck.boxes.forEach(({ name, hue, keys }, i) => {
+      const [bx, by] = shape.at(i), left = bx * s, top = by * s, y = FLOORS[1].slots * s, h = 4.2 * s, one = deck.boxes.length === 1, head = (shape.floor.slots - 0.4) * s;
+      if (!one) {      // the factions, and what leads to their boxes
+        c.fillStyle = shades(c, 0, y, 0, y + h, `hsl(${hue} 62% 48%)`, `hsl(${hue} 66% 30%)`); box(c, i * each * s + 1, y, each * s - 2, h, 4); c.fill();
+        c.fillStyle = '#fff'; words(c, name, (i + 0.5) * each * s, y + h / 2, px * 0.92, each * s - 5);
+      }
+      // the box, with a cup for each soldier. The lines on a cup: one for each ball it takes
+      box(c, left + 1.5, one ? top + head : top, shape.wide * s - 3, shape.high * s - (one ? head : 0), 1.3 * s);
+      c.fillStyle = shades(c, 0, top, 0, top + shape.high * s, `hsl(${hue} 58% 30%)`, `hsl(${hue} 60% 17%)`); c.fill();
       c.strokeStyle = `hsl(${hue} 72% 62%)`; c.lineWidth = 1.5; c.stroke();
-      c.fillStyle = `hsl(${hue} 95% 84% / .75)`; words(c, name, left + BOX.wide * s / 2, top + 2.1 * s, Math.max(10, 2.9 * s), BOX.wide * s * 0.8);
-      pins(FLOORS[2], bx, by);
-      FACTIONS[name].forEach((key, n) => {
-        const w = CUP * s - 2, cx = left + (BOX.wall + n * CUP) * s + 1, cy = top + GLASS.top * s, high = GLASS.high * s, [need] = priceOf(key);
-        glass(c, cx, cy, w, high);
+      c.fillStyle = `hsl(${hue} 95% 84% / ${one ? 0.3 : 0.75})`; words(c, name, left + shape.wide * s / 2, top + (one ? 6.4 : 2.1) * s, one ? 8 * s : Math.max(10, 2.9 * s), shape.wide * s * 0.8);
+      for (const row of shape.floor.rows) if (!row.sway) for (const x of row.pins) pin(c, (x + bx) * s, (row.y + by) * s, row.size * s);
+      keys.forEach((key, n) => {
+        const cup = cupOf(deck, i, n), [cx, cy, w, high] = cup, [need] = deck.price[key];
+        glass(c, ...cup);
         c.fillStyle = side ? shades(c, 0, cy, 0, cy + high, '#fff4f2', '#f3bdb6') : shades(c, 0, cy, 0, cy + high, '#f1f5ff', '#b6c6f3'); c.fill();
         c.strokeStyle = '#fff'; c.lineWidth = 1.2; c.stroke();
         c.strokeStyle = side ? 'rgba(110,30,30,.6)' : 'rgba(25,45,120,.6)'; c.beginPath();
-        for (let k = TIMES; k < need; k += TIMES) for (const [from, to] of [[0, 0.2], [0.8, 1]]) { const ly = cy + high * (1 - k / need); c.moveTo(cx + from * w, ly); c.lineTo(cx + to * w, ly); }
+        for (let k = 1; k < need; k++) for (const [from, to] of [[0, 0.2], [0.8, 1]]) { const ly = cy + high * (1 - k / need); c.moveTo(cx + from * w, ly); c.lineTo(cx + to * w, ly); }
         c.stroke();
-        inCup(c, key, side, cx, cy, w, high);
+        inCup(c, key, side, cup);
       });
     });
     c.restore();
-    return el;
-  })();
+  });
 }
-// Where a ball is on the board. On its way to another floor it flies in a curve; late: that much of the way behind (its tail)
-function whereIs(ball, late = 0) {
-  const [bx, by] = ball.floor === 2 ? boxAt(ball.box) : [0, 0];
+function pin(c, x, y, r) { disc(c, 'rgba(0,0,0,.35)', x + 1, y + 1.5, r * 1.1); disc(c, '#e7ecff', x, y, r); }
+// The pins of a floor that go to and fro
+function drawPins(floor, x, y, time) {
+  const { s, sharp } = boards;
+  for (const row of floor.rows) if (row.sway) {
+    const away = swayed(row, time);
+    if (row.size === BUMPER) {
+      const r = row.size * s, one = art('bumper', r * 2.5, r * 2.5, (c, n) => { const m = n / 2; disc(c, 'rgba(0,0,0,.4)', m + 1, m + 2, r * 1.02); disc(c, '#fff', m, m, r); disc(c, shades(c, 0, m - r, 0, m + r, '#ff9ad0', '#d6247f'), m, m, r * 0.82); disc(c, '#fff', m, m, r * 0.42); disc(c, '#ff5fae', m, m, r * 0.26); });
+      for (const at of row.pins) stamp(one, (x + at + away) * s, (y + row.y) * s);
+      continue;
+    }
+    const high = Math.ceil(row.size * 2 * s) + 5, strip = art(`row ${row.y} ${floor.slots}`, (100 + 2 * row.sway) * s, high, c => { for (const at of row.pins) pin(c, (at + row.sway) * s, high / 2, row.size * s); });
+    bctx.drawImage(strip, (row.sway - away) * s * sharp + 1.5 * sharp, 0, (100 * s - 3) * sharp, strip.height, x * s + 1.5, (y + row.y) * s - high / 2, 100 * s - 3, strip.height / sharp);      // not over the edge of the board
+  }
+}
+// Where a ball is on the board. On its way to another place it flies in a curve; late: that much of the way behind (its tail)
+function whereIs({ deck }, ball, late = 0) {
+  const { shape } = deck, corner = floor => floor === 2 ? shape.at(ball.box) : [0, 0], [bx, by] = corner(ball.floor);
   if (!(ball.flies > 0)) return [ball.x + bx, ball.y + by];
-  const at = Math.max(0, 1 - ball.flies / ball.flight - late), [x, y] = ball.from, [tx, ty] = ball.to;
-  return [x + (tx + bx - x) * at, y + (ty + by - y) * at - Math.sin(at * Math.PI) * 6];
+  const at = Math.max(0, 1 - ball.flies / ball.flight - late), [x, y, floor] = ball.from, [fx, fy] = corner(floor), [tx, ty] = ball.to;
+  return [x + fx + (tx + bx - x - fx) * at, y + fy + (ty + by - y - fy) * at - Math.sin(at * Math.PI) * 6];
 }
+const ready = (board, key) => locked(board, key) && board.dev >= board.deck.locks[key];
 function drawBoards() {
   const { w, h, sharp, s, at, aims } = boards;
   if (!state || !at.length) return;
+  const now = performance.now();
   bctx.setTransform(sharp, 0, 0, sharp, 0, 0);
   bctx.clearRect(0, 0, w, h);
   for (const { side, x, y, rack } of at) {
-    const board = state.boards[side], levels = boards.levels[side], art = boards.ball[side], size = art.width / sharp, each = 100 / FACTION.length * s;
-    const ball = (bx, by, k = 1) => bctx.drawImage(art, bx - size * k / 2, by - size * k / 2, size * k, size * k);
-    const cup = (f, n) => { const [bx, by] = boxAt(f); return [(bx + BOX.wall + n * CUP) * s + 1, (by + GLASS.top) * s, CUP * s - 2, GLASS.high * s]; };
+    const board = state.boards[side], { deck } = board, { shape } = deck, levels = boards.levels[side], size = BALL * 2 * s + 1, each = 100 / deck.boxes.length * s, ball = (bx, by, k = 1) => stamp(boards.ball[side], bx, by, k);
     // the balls it keeps, and the next one, that grows until it is there
     const gap = Math.min(22, 4 * s, (w < 700 ? w - 180 : w) / RACK), big = Math.min(1.6, gap * 0.9 / size), left = rack - gap * (RACK - 1) / 2, row = STRIP / 2 + 1;
     for (let i = 0; i < RACK; i++) {
@@ -268,75 +394,125 @@ function drawBoards() {
     if (!board.touched && at.length > 1) { bctx.fillStyle = '#c5cdf0'; words(bctx, 'AUTO', left + gap * RACK + 14, row, 14, 60); }
 
     bctx.save(); bctx.translate(x, y);
-    bctx.drawImage(plate(side), 0, 0, 100 * s, TALL * s);
-    // the cups that have balls in them, as full as they are
-    FACTION.forEach((name, f) => FACTIONS[name].forEach((key, n) => {
-      const full = (board.cups[key] || 0) / priceOf(key)[0], level = levels[key] = (levels[key] || 0) + (full - (levels[key] || 0)) * 0.2;
-      if (level < 0.02) return;
-      const [cx, cy, cw, ch] = cup(f, n);
-      glass(bctx, cx + 0.6, cy, cw - 1.2, ch - 0.6, level); bctx.fillStyle = '#ffc93c'; bctx.fill();
-      inCup(bctx, key, side, cx, cy, cw, ch);
+    bctx.drawImage(plate(board), 0, 0, 100 * s, TALL * s);
+    drawPins(FLOORS[0], 0, 0, state.time);
+    if (deck.boxes.length > 1) drawPins(FLOORS[1], 0, 0, state.time); else drawPins(shape.floor, ...shape.at(0), state.time);
+    // the points of DEV, on its section
+    const dev = FIRST.length - 1, sum = board.shows.some(one => !one.floor && one.slot === dev);
+    if (sectionOf(board, dev) === 'DEV') {
+      const [, , to] = FIRST[dev], high = DEEP * s * 0.76, wide = high * 1.5, cx = to * s - wide / 2 - 0.8 * s - 2, cy = (FLOORS[0].slots + DEEP / 2) * s, k = sum ? 1.18 : 1;
+      box(bctx, cx - wide * k / 2, cy - high * k / 2, wide * k, high * k, high * k / 2); bctx.fillStyle = '#24105f'; bctx.fill();
+      bctx.fillStyle = '#ffd76a'; words(bctx, String(board.dev), cx, cy + high * 0.05, high * 0.86 * k, wide);
+    }
+    // The cups: as full as they are, and how many balls are still wanting. The ones that are shut
+    let tap = null;
+    deck.boxes.forEach(({ keys }, f) => keys.forEach((key, n) => {
+      const cup = cupOf(deck, f, n), [cx, cy, cw, ch] = cup, [need] = deck.price[key], have = board.cups[key] || 0;
+      if (locked(board, key)) {
+        const can = board.touched && ready(board, key), points = deck.locks[key];
+        stamp(art(`lock ${points} ${can} ${keys.length}`, cw + 6, ch + 8, c => {
+          glass(c, 3, 4, cw, ch); c.fillStyle = can ? 'rgba(70,46,0,.42)' : 'rgba(9,10,34,.55)'; c.fill();
+          box(c, 0.5, 1, cw + 5, Math.max(4, Math.min(12, ch * 0.17)), 2); c.fillStyle = shades(c, 0, 1, 0, 6, '#f2f4ff', '#8a92b8'); c.fill(); c.strokeStyle = 'rgba(9,10,34,.7)'; c.lineWidth = 1; c.stroke();
+          const named = cw > 40, wide = named ? Math.min(cw * 0.5, ch * 0.3) : Math.min(cw * 0.74, ch * 0.46); padlock(c, cw / 2 + 3, named ? 4 + ch * 0.8 - wide * 0.8 : 2.5 + ch - wide * 0.76, wide, points, can);
+        }), cx + cw / 2, cy + ch / 2);
+        if (!can) return;
+        bctx.globalAlpha = 0.45 + 0.45 * Math.sin(now / 170); bctx.strokeStyle = '#ffd76a'; bctx.lineWidth = 3; box(bctx, cx - 2, cy - 4, cw + 4, ch + 6, 4); bctx.stroke(); bctx.globalAlpha = 1;
+        tap ??= cup;
+        return;
+      }
+      const level = levels[key] = (levels[key] || 0) + (have / need - (levels[key] || 0)) * 0.2;
+      if (level > 0.02) { glass(bctx, cx + 0.6, cy, cw - 1.2, ch - 0.6, level); bctx.fillStyle = '#ffc93c'; bctx.fill(); inCup(bctx, key, side, cup); }
+      if (need < 2) return;
+      const r = Math.min(cw * 0.34, 15), hit = board.shows.find(one => one.floor === 2 && one.box === f && one.slot === n);
+      stamp(art(`wants ${side} ${need - have} ${keys.length}`, r * 2 + 4, r * 2 + 4, c => {
+        disc(c, '#fff', r + 2, r + 2, r + 1.5); marble(c, side, r + 2, r + 2, r); c.fillStyle = '#fff'; c.strokeStyle = side ? '#6d120b' : '#08356e'; c.lineWidth = r * 0.42; c.lineJoin = 'round';
+        c.font = `900 ${r * 1.5}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeText(need - have, r + 2, r * 1.09 + 2); c.fillText(need - have, r + 2, r * 1.09 + 2);
+      }), cx + cw - r - 0.5, w > 40 && deck.boxes.length === 1 ? cy + r + 4 : cy + ch - r - 0.5, hit ? 1 + hit.left : 1);
     }));
-    for (const { floor, box: f, slot, left: life } of board.shows) {      // a slot that was hit
+    for (const { floor, row, pin: n, box: f, slot, left: life } of board.shows) {      // what was hit
       bctx.fillStyle = `rgba(255,255,255,${life * 1.7})`;
-      if (floor === 0) { const from = FIRST.slice(0, slot).reduce((sum, one) => sum + one[1], 0); box(bctx, from * s + 1.5, FLOORS[0].slots * s, FIRST[slot][1] * s - 3, 4.3 * s, 4); }
-      else if (floor === 1) box(bctx, slot * each + 1, FLOORS[1].slots * s, each - 2, 4.4 * s, 4);
-      else glass(bctx, ...cup(f, slot));
+      if (row !== undefined) {
+        const [dx, dy] = floor === 2 ? shape.at(0) : [0, 0], from = floor === 2 ? shape.floor : FLOORS[floor], one = from.rows[row], thick = one.size === BUMPER;
+        bctx.beginPath(); bctx.arc((dx + one.pins[n] + swayed(one, state.time)) * s, (dy + one.y) * s, one.size * s * (thick ? 1.9 - life * 2.2 : 1.7), 0, 7); bctx.fill();
+        continue;
+      }
+      if (floor === 0) { const [, from, to] = FIRST[slot]; box(bctx, from * s + 2, FLOORS[0].slots * s, (to - from) * s - 4, DEEP * s, 1.2 * s); }
+      else if (floor === 1) box(bctx, slot * each + 1, FLOORS[1].slots * s, each - 2, 4.2 * s, 4);
+      else glass(bctx, ...cupOf(deck, f, slot));
       bctx.fill();
     }
     for (const one of board.balls) {
-      if (one.flies > 0) for (let i = 5; i; i--) { const [tx, ty] = whereIs(one, i * 0.07); bctx.globalAlpha = 0.34 - i * 0.055; ball(tx * s, ty * s, 1 - i * 0.09); }
-      const [bx, by] = whereIs(one);
+      if (one.flies > 0) for (let i = 5; i; i--) { const [tx, ty] = whereIs(board, one, i * 0.07); bctx.globalAlpha = 0.34 - i * 0.055; ball(tx * s, ty * s, 1 - i * 0.09); }
+      const [bx, by] = whereIs(board, one);
       bctx.globalAlpha = 1; ball(bx * s, by * s);
     }
-    for (const { box: f, slot, key, men, left: life } of board.news) {      // out he walks: who he is, and how many
-      const k = 1.3 - life, wide = 9 * s * (1 + Math.sin(Math.min(1, k * 2.2) * Math.PI / 2) * 0.5), face = picture(key, side), high = wide * face.height / face.width, [cx, cy, cw, ch] = cup(f, slot), r = wide * 0.52;
+    for (const { box: f, slot, key, men, opened, left: life } of board.news) {      // out he walks: who he is, and how many. Or his lock is open
+      const k = (opened ? 1.6 : 1.3) - life, [cx, cy, cw, ch] = cupOf(deck, f, slot), wide = Math.max(9 * s, Math.min(cw, 16 * s)) * (1 + Math.sin(Math.min(1, k * 2.2) * Math.PI / 2) * 0.5), face = picture(key, side), high = wide * face.height / face.width, r = wide * 0.52;
       const mx = Math.max(r + 3, Math.min(100 * s - r - 3, cx + cw / 2)), my = Math.min(TALL * s - r - 4 * s, cy + ch / 2 - Math.min(1, k * 2) * 2.5 * s), px = Math.max(11, 2.9 * s);
       bctx.globalAlpha = Math.min(1, life * 2.5);
-      bctx.fillStyle = '#ffd76a'; bctx.beginPath(); bctx.arc(mx, my, r, 0, 7); bctx.fill();
+      disc(bctx, opened ? '#c9b6ff' : '#ffd76a', mx, my, r);
+      if (opened) { bctx.strokeStyle = '#fff'; bctx.lineWidth = 3; bctx.stroke(); }
       bctx.drawImage(face, mx - wide / 2, my - high / 2, wide, high);
-      if (men > 1) { bctx.fillStyle = '#fff'; bctx.beginPath(); bctx.arc(mx + wide * 0.36, my - high * 0.42, 2.6 * s, 0, 7); bctx.fill(); bctx.fillStyle = '#8c1c14'; words(bctx, '×' + men, mx + wide * 0.36, my - high * 0.42, Math.max(13, 3.2 * s), 60); }
-      label(UNIT_DEFS[key].name, 0, mx, my + r, px);
+      if (men > 1) { disc(bctx, '#fff', mx + wide * 0.36, my - high * 0.42, 2.6 * s); bctx.fillStyle = '#8c1c14'; words(bctx, '×' + men, mx + wide * 0.36, my - high * 0.42, Math.max(13, 3.2 * s), 60); }
+      if (opened) label('UNLOCKED', mx, my - r, px);
+      label(UNIT_DEFS[key].name, mx, my + r, px);
       bctx.globalAlpha = 1;
     }
     // Where the next ball will fall. Before the first one it goes to and fro
-    const first = !mine && side === activeSide && !state.over, aim = aims[side] ?? (first ? 50 + Math.sin(performance.now() / 700) * 26 : null);
+    const first = side === activeSide && !board.touched && !state.over, aim = aims[side] ?? (first ? 50 + Math.sin(now / 700) * 26 : null);
     if (aim !== null) {
       bctx.strokeStyle = 'rgba(255,215,106,.6)'; bctx.setLineDash([4, 5]); bctx.lineWidth = 2; bctx.beginPath(); bctx.moveTo(aim * s, 3 * s); bctx.lineTo(aim * s, FLOORS[0].slots * s); bctx.stroke(); bctx.setLineDash([]);
       bctx.globalAlpha = board.rack >= 1 ? 1 : 0.35; ball(aim * s, 1.9 * s, 1.25); bctx.globalAlpha = 1;
       if (first) { bctx.fillStyle = '#ffd76a'; words(bctx, 'TAP HERE', (aim < 50 ? aim + 14 : aim - 14) * s, 4 * s, Math.max(14, 3.8 * s), 24 * s); }
     }
-    // the mouse is on a cup: who that is, how many balls are in it, and how many he takes
-    if (boards.over?.side === side) { const { box: f, slot } = boards.over, key = FACTIONS[FACTION[f]][slot], [cx, cy, cw] = cup(f, slot); label(UNIT_DEFS[key].name, `${board.cups[key] || 0} / ${priceOf(key)[0]}`, cx + cw / 2, cy - 2.2 * s, Math.max(12, 3 * s)); }
+    // the first time there are enough points for a lock: what to do with them
+    if (tap && !board.chose) { const [cx, cy, cw] = tap; label('TAP THE LOCK', cx + cw / 2, cy - Math.max(14, 3 * s) - Math.abs(Math.sin(now / 260)) * 4, Math.max(13, 3.2 * s)); }
+    // The mouse is on a cup: who that is, and how many balls he still takes
+    if (boards.over?.side === side) {
+      const { box: f, slot } = boards.over, key = deck.boxes[f].keys[slot], [cx, cy, cw] = cupOf(deck, f, slot);
+      label(UNIT_DEFS[key].name, cx + cw / 2, cy - 2.2 * s, Math.max(12, 3 * s), locked(board, key) ? { points: deck.locks[key] } : { balls: deck.price[key][0] - (board.cups[key] || 0), side });
+    }
     bctx.restore();
   }
 }
-// A name on a dark plate, and behind it a ball and how many, if that is asked. It stays on the board.
-function label(name, balls, x, y, px) {
-  const { s } = boards, text = said(name), dot = px * 0.38;
+// A name on a dark plate, and behind it how many balls or points, if that is asked. It stays on the board.
+function label(name, x, y, px, { balls, points, side } = {}) {
+  const { s } = boards, text = said(name), count = balls ?? points, dot = px * 0.42;
   bctx.font = `800 ${px}px ${FONT}`;
-  const wide = bctx.measureText(text).width, all = wide + (balls ? bctx.measureText(balls).width + dot * 2 + px * 0.7 : 0) + px, left = Math.max(2, Math.min(100 * s - all - 2, x - all / 2));
-  box(bctx, left, y - px * 0.8, all, px * 1.6, px * 0.5); bctx.fillStyle = 'rgba(8,12,36,.9)'; bctx.fill();
+  const wide = bctx.measureText(text).width, all = wide + (count ? bctx.measureText(count).width + dot * 2 + px * 0.7 : 0) + px, left = Math.max(2, Math.min(100 * s - all - 2, x - all / 2));
+  box(bctx, left, y - px * 0.8, all, px * 1.6, px * 0.5); bctx.fillStyle = 'rgba(8,12,36,.92)'; bctx.fill();
   bctx.fillStyle = '#ffd76a'; bctx.textAlign = 'left'; bctx.textBaseline = 'middle'; bctx.fillText(text, left + px / 2, y + px * 0.05);
-  if (!balls) return;
+  if (!count) return;
   const at = left + px * 0.95 + wide + dot;
-  bctx.fillText(balls, at + dot + px * 0.25, y + px * 0.05); bctx.beginPath(); bctx.arc(at, y, dot, 0, 7); bctx.fill();
+  bctx.fillText(count, at + dot + px * 0.25, y + px * 0.05);
+  if (balls) marble(bctx, side, at, y, dot); else gear(bctx, at, y, dot * 1.1, '#b9a2ff');
 }
 
 // ── Mouse, fingers and keys ───────────────────────────────────────────────────
-// Tap a board where the ball should fall. Hold, and one after the other falls. The side whose board you touch is yours.
-// With keys: A and D, S on the left board, the arrows on the right one. So two can play at one computer.
+// Tap a board where the ball should fall. Hold, and one after the other falls. The side whose board you touch is yours. Tap a lock you have the
+// points for, and it opens. With keys: A and D, S, W for a lock on the left board, the arrows on the right one. So two can play at one computer.
 {
-  const { canvas, aims } = boards, held = new Map(), KEYS = { KeyA: [0, -1], KeyD: [0, 1], KeyS: [0, 0], ArrowLeft: [1, -1], ArrowRight: [1, 1], ArrowDown: [1, 0] };
+  const { canvas, aims } = boards, held = new Map(), KEYS = { KeyA: [0, -1], KeyD: [0, 1], KeyS: [0, 0], KeyW: [0, 2], ArrowLeft: [1, -1], ArrowRight: [1, 1], ArrowDown: [1, 0], ArrowUp: [1, 2] };
   const spot = e => {
-    const r = canvas.getBoundingClientRect(), px = e.clientX - r.left, { w, s, at } = boards, one = at[at.length > 1 && px > w / 2 ? 1 : 0];
-    return one && { side: one.side, x: Math.max(2, Math.min(98, (px - one.x) / s)), cup: e.pointerType === 'mouse' && cupAt((px - one.x) / s, (e.clientY - r.top - one.y) / s) };
+    const r = canvas.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, { w, s, at } = boards, one = at[at.length > 1 && px > w / 2 ? 1 : 0];
+    return one && { side: one.side, x: Math.max(2, Math.min(98, (px - one.x) / s)), at: [px - one.x, py - one.y], finger: e.pointerType !== 'mouse' };
   };
-  const cupAt = (x, y) => {      // the cup at that place of a board
-    for (let f = 0; f < FACTION.length; f++) {
-      const [bx, by] = boxAt(f), slot = Math.floor((x - bx - BOX.wall) / CUP), deep = y - by - GLASS.top;
-      if (slot >= 0 && slot < 6 && deep >= 0 && deep <= GLASS.high) return { box: f, slot };
-    }
+  // The cup at that place that passes the test. A finger is thick: for it the next one within reach
+  const cupAt = ({ side, at: [px, py], finger }, test = () => true) => {
+    let best = null, near = Infinity;
+    state?.boards[side].deck.boxes.forEach(({ keys }, f) => keys.forEach((key, n) => {
+      if (!test(key)) return;
+      const [x, y, w, h] = cupOf(state.boards[side].deck, f, n), dx = Math.abs(px - x - w / 2), dy = Math.abs(py - y - h / 2), more = finger ? 22 : 1;
+      if (dx <= Math.max(w / 2 + 1, more) && dy <= Math.max(h / 2 + 1, more) && dx * dx + dy * dy < near) { near = dx * dx + dy * dy; best = { box: f, slot: n, key }; }
+    }));
+    return best;
+  };
+  // A lock you have the points for
+  const unlock = (side, key) => {
+    const board = state.boards[side];
+    if (state.over || state.paused || !board.touched || !key || !openLock(board, key)) return false;
+    board.chose = true;
+    return true;
   };
   const drop = ({ side, x }) => {
     if (!state || state.over || state.paused) return;
@@ -345,23 +521,26 @@ function label(name, balls, x, y, px) {
     sent[side]++; begin();
     if (side !== activeSide) setSide(side);
   };
-  const point = at => { if (at) { aims[at.side] = at.x; aims[1 - at.side] = null; boards.over = at.cup ? { side: at.side, ...at.cup } : null; } };
+  const point = at => { if (!at) return; const cup = at.finger ? null : cupAt(at); aims[at.side] = at.x; aims[1 - at.side] = null; boards.over = cup && { side: at.side, ...cup }; };
   canvas.addEventListener('pointermove', e => { const at = spot(e); point(at); if (at && held.has(e.pointerId)) held.set(e.pointerId, { ...held.get(e.pointerId), ...at }); });
   canvas.addEventListener('pointerdown', e => {
     if (e.button) return;
     e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     const at = spot(e); if (!at) return;
-    point(at); drop(at); held.set(e.pointerId, { ...at, next: 0.45 });
+    point(at);
+    if (unlock(at.side, cupAt(at, key => ready(state.boards[at.side], key))?.key)) return;
+    drop(at); held.set(e.pointerId, { ...at, next: 0.45 });
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, e => { held.delete(e.pointerId); if (e.pointerType !== 'mouse') aims.fill(null); });
   canvas.addEventListener('pointerleave', () => { aims.fill(null); boards.over = null; });
   addEventListener('keydown', e => {
     const key = KEYS[e.code];
-    if (!key || e.ctrlKey || e.metaKey || e.altKey || !document.getElementById('list').hidden) return;
+    if (!key || e.ctrlKey || e.metaKey || e.altKey || !document.getElementById('list').hidden || !document.getElementById('war').hidden) return;
     e.preventDefault();
     if (e.repeat || held.has(e.code)) return;
     const [side, way] = key;
     aims[side] ??= state.boards[side].aim;
+    if (way === 2) { const board = state.boards[side]; unlock(side, allLocked(board).find(key => ready(board, key))); return; }
     if (!way) drop({ side, x: aims[side] });
     held.set(e.code, { side, way, next: 0.45 });
   });
