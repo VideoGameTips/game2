@@ -11,7 +11,7 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { height: 100%; }
 /* above, the boards of balls the soldiers come out of; below, the battle */
-body { display: grid; grid-template: minmax(0, 54fr) minmax(0, 46fr) / minmax(0, 1fr); height: 100dvh; overflow: hidden; background: #070b1f; color: #fff; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; --gold: #ffd76a; }
+body { display: grid; grid-template: minmax(0, 58fr) minmax(0, 42fr) / minmax(0, 1fr); height: 100dvh; overflow: hidden; background: #070b1f; color: #fff; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; --gold: #ffd76a; }
 button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 /* the boards. The bar of the site lies over their first 48 pixels, and when it goes, the balls to drop are seen there */
@@ -199,14 +199,15 @@ h1 { font-size: clamp(32px, 4vw, 60px); line-height: 1.15; font-weight: 900; let
   <button id="restart-btn" onclick="startGame(); begin()">PLAY AGAIN</button>
 </div>
 
-<script src="board.js?v=1226"></script>
+<script src="board.js?v=1230"></script>
+<script src="body.js?v=1230"></script>
 <script>
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
 const W = 800, H = 340;   // the field the battle is reckoned on. How it is laid out on the screen: see fit()
 
 // A base has four lives, each with more health than the last. A life that is used up takes everything in front of the base along: nuke()
-const BASE_LIVES = [1000, 3000, 7000, 10000];
+const BASE_LIVES = [10000, 30000, 70000, 100000];
 const BOSSES = false;     // the giants are off for now. true brings them back: keys 1 and 2, and one for the side that is losing
 const GROUND_Y = H - 60;
 const UNIT_Y = GROUND_Y - 18;
@@ -233,6 +234,45 @@ function drawBall(ctx, color) {
   ctx.beginPath();
   ctx.arc(-4, -BR - 4, BR * 0.3, 0, Math.PI * 2);
   ctx.fill();
+}
+
+// ── Helicopters and drones, seen from the side ────────────────────────────────
+const now = () => (typeof state !== 'undefined' && state ? state.time : 0);
+const shape = (ctx, color, ...points) => { ctx.fillStyle = color; ctx.beginPath(); points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); };
+// From the side the rotor on top is a flat disc: its blades come towards us, pass, and go away behind the mast. Each draws a blur behind it.
+function rotor(ctx, x, y, r, blades, speed = 24) {
+  const turn = now() * speed + x, flat = r * 0.13;
+  ctx.fillStyle = 'rgba(214,228,255,0.13)';
+  ctx.beginPath(); ctx.ellipse(x, y, r, flat, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(226,236,255,0.28)'; ctx.lineWidth = 0.7; ctx.stroke();
+  ctx.lineCap = 'round';
+  for (const front of [false, true]) {
+    for (let i = 0; i < blades; i++) for (let late = 4; late >= 0; late--) {
+      const a = turn + i / blades * Math.PI * 2 - late * 0.13, side = Math.cos(a), deep = Math.sin(a);
+      if (deep > 0 !== front) continue;
+      const tx = x + side * r, ty = y + deep * flat - r * 0.03;        // the tips are lifted a little
+      ctx.globalAlpha = late ? 0.3 - late * 0.055 : 1;
+      ctx.strokeStyle = front ? '#dfe8f7' : '#98a6bd'; ctx.lineWidth = r * (front ? 0.095 : 0.07);
+      ctx.beginPath(); ctx.moveTo(x + side * r * 0.06, y); ctx.lineTo(tx, ty); ctx.stroke();
+      if (!late) { ctx.strokeStyle = '#ffcf4a'; ctx.beginPath(); ctx.moveTo(x + (tx - x) * 0.9, y + (ty - y) * 0.9); ctx.lineTo(tx, ty); ctx.stroke(); }
+    }
+    ctx.globalAlpha = 1;
+    if (!front) { ctx.fillStyle = '#3a4656'; ctx.fillRect(x - r * 0.05, y, r * 0.1, r * 0.2); ctx.beginPath(); ctx.ellipse(x, y, r * 0.12, r * 0.07, 0, 0, Math.PI * 2); ctx.fill(); }
+  }
+}
+// The small one at the tail stands upright: there one sees the whole circle
+function tailRotor(ctx, x, y, r) {
+  ctx.fillStyle = 'rgba(214,228,255,0.2)'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#dfe8f7'; ctx.lineWidth = r * 0.22; ctx.lineCap = 'round';
+  ctx.beginPath(); for (const a of [0, Math.PI / 2]) { const t = now() * 31 + a; ctx.moveTo(x - Math.cos(t) * r, y - Math.sin(t) * r); ctx.lineTo(x + Math.cos(t) * r, y + Math.sin(t) * r); } ctx.stroke();
+  ctx.fillStyle = '#3a4656'; ctx.beginPath(); ctx.arc(x, y, r * 0.24, 0, Math.PI * 2); ctx.fill();
+}
+// A line of any colour through the points: legs, struts, edges
+function wire(ctx, color, wide, ...points) { ctx.strokeStyle = color; ctx.lineWidth = wide; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
+// Rocket pod under a wing: a tube with its rockets looking out
+function pod(ctx, x, y, long) {
+  ctx.fillStyle = '#2b333d'; ctx.fillRect(x, y, long, 5.4); ctx.fillStyle = '#4a5664'; ctx.fillRect(x, y, long, 1.5);
+  ctx.fillStyle = '#ff7a4a'; for (const h of [1.6, 3.8]) { ctx.beginPath(); ctx.arc(x + long, y + h, 0.95, 0, Math.PI * 2); ctx.fill(); }
 }
 
 const UNIT_DEFS = {
@@ -636,62 +676,24 @@ const UNIT_DEFS = {
     dmg: 10, rate: 5, range: 8, speed: 0.8,
     h: 28,
     isFlying: true,
-    ballColor: ['#1a237e', '#880e4f'],
+    ballColor: [['#9fb8ff', '#3f63d8', '#1c2f86'], ['#ffb0a6', '#d2443c', '#74161a']],
+    // Round nose, a wide door with a gunner's place, skids, and a pod of rockets on each side
     draw(ctx, u) {
-      const bc = this.ballColor[u.side];
-      const t = typeof state !== 'undefined' ? state.time : 0;
-      // Rotor shadow (subtle circle under rotor)
-      ctx.fillStyle = 'rgba(0,0,0,0.15)';
-      ctx.beginPath(); ctx.ellipse(0, -22, 22, 4, 0, 0, Math.PI * 2); ctx.fill();
-      // ── SPINNING ROTORS — 3 blades ──
-      ctx.save();
-      ctx.translate(0, -26);
-      for (let i = 0; i < 3; i++) {
-        ctx.save();
-        ctx.rotate(t * 10 + (i / 3) * Math.PI * 2);
-        ctx.fillStyle = 'rgba(200,200,230,0.9)';
-        ctx.beginPath();
-        ctx.ellipse(12, 0, 12, 3, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(150,150,190,0.7)';
-        ctx.beginPath();
-        ctx.ellipse(-12, 0, 12, 3, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-      ctx.restore();
-      // Rotor mast
-      ctx.fillStyle = '#546e7a';
-      ctx.fillRect(-2, -26, 4, 6);
-      // Fuselage body
-      ctx.fillStyle = bc;
-      ctx.fillRect(-18, -22, 36, 14);
-      // Nose
-      ctx.fillStyle = u.side === 0 ? '#283593' : '#ad1457';
-      ctx.beginPath();
-      ctx.moveTo(18, -22); ctx.lineTo(28, -16); ctx.lineTo(18, -10);
-      ctx.fill();
-      // Cockpit glass
-      ctx.fillStyle = 'rgba(100,220,255,0.6)';
-      ctx.fillRect(8, -20, 10, 10);
-      // Tail boom
-      ctx.fillStyle = bc;
-      ctx.fillRect(-32, -17, 16, 6);
-      // Tail rotor
-      ctx.save();
-      ctx.translate(-33, -14);
-      ctx.rotate(t * 18);
-      ctx.fillStyle = 'rgba(180,180,220,0.8)';
-      ctx.fillRect(-2, -8, 4, 16);
-      ctx.restore();
-      // Gun pods (underneath)
-      ctx.fillStyle = '#263238';
-      ctx.fillRect(-14, -10, 10, 5);
-      ctx.fillRect(  4, -10, 10, 5);
-      // Gun barrels
-      ctx.fillStyle = '#1a1a1a';
-      ctx.fillRect(-14, -8, 14, 3);
-      ctx.fillRect(  4, -8, 14, 3);
+      const [light, mid, dark] = this.ballColor[u.side];
+      wire(ctx, '#39434f', 1.7, [-13, 0], [15, 0], [19, -2.5]); wire(ctx, '#39434f', 1.4, [-7, -7], [-9, 0]); wire(ctx, '#39434f', 1.4, [8, -7], [10, 0]);
+      shape(ctx, dark, [-12, -17], [-43, -17.5], [-43, -14.5], [-12, -9]);                     // the tail
+      shape(ctx, mid, [-12, -18], [-43, -17.5], [-43, -16], [-12, -14]);
+      shape(ctx, dark, [-37, -17], [-45, -28], [-49, -28], [-44, -14.5]); shape(ctx, light, [-45, -28], [-49, -28], [-48.2, -25.5], [-43.2, -25.5]);
+      ctx.fillStyle = mid; ctx.beginPath(); ctx.moveTo(-16, -9); ctx.bezierCurveTo(-17, -19, -10, -23, 0, -23); ctx.lineTo(9, -23); ctx.bezierCurveTo(17, -23, 23, -17, 25, -11); ctx.bezierCurveTo(24, -6, 18, -5, 10, -5); ctx.lineTo(-10, -5); ctx.bezierCurveTo(-14, -5, -16, -7, -16, -9); ctx.fill();
+      ctx.fillStyle = light; ctx.beginPath(); ctx.moveTo(-15, -14); ctx.bezierCurveTo(-13, -20.5, -8, -23, 0, -23); ctx.lineTo(9, -23); ctx.bezierCurveTo(12, -23, 14.5, -22, 16.5, -20.5); ctx.lineTo(-8, -20); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#0c2b45'; ctx.beginPath(); ctx.moveTo(11, -20.5); ctx.lineTo(16.5, -20.5); ctx.bezierCurveTo(20, -18, 22.6, -15, 24, -12); ctx.lineTo(11, -12); ctx.closePath(); ctx.fill();      // the glass
+      shape(ctx, '#9fe8ff', [12.4, -19.2], [15.6, -19.2], [18.4, -15.6], [12.4, -15.6]);
+      shape(ctx, '#141b26', [-9, -18.6], [7, -18.6], [7, -8], [-9, -8]); shape(ctx, dark, [-9, -18.6], [-3, -18.6], [-3, -8], [-9, -8]);       // the door is open
+      ctx.fillStyle = '#4a5664'; ctx.fillRect(-10, -27, 18, 5); ctx.fillStyle = '#39434f'; ctx.fillRect(-14, -25.6, 5, 3);        // the engine
+      wire(ctx, '#0f141b', 2, [1, -10.5], [13, -8.6]); ctx.fillStyle = '#5b6778'; ctx.fillRect(-1, -12.4, 5, 3.4);
+      pod(ctx, -9, -6.4, 15);
+      tailRotor(ctx, -45, -21, 6.4);
+      rotor(ctx, -1, -30.5, 36, 3, 23);
     }
   },
 
@@ -1134,31 +1136,18 @@ const UNIT_DEFS = {
     name: 'Recon Drone', hp: 300, maxHp: 300,
     dmg: 20, rate: 2, range: 5, speed: 3.5,
     h: 20, isFlying: true, isRecon: true,
-    ballColor: ['#0d47a1','#7f0000'],
+    ballColor: [['#a9d0ff', '#2f7de0', '#123f86'], ['#ffb1a3', '#d9423a', '#741518']],
+    // Four small rotors on two arms, a camera that looks down, and a light that blinks
     draw(ctx, u) {
-      const bc = this.ballColor[u.side];
-      // Dish body
-      ctx.fillStyle = bc;
-      ctx.beginPath(); ctx.ellipse(0, -10, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = u.side===0?'#1565c0':'#b71c1c';
-      ctx.beginPath(); ctx.ellipse(0, -12, 10, 3, 0, 0, Math.PI * 2); ctx.fill();
-      // Central dome
-      ctx.fillStyle = '#cfd8dc';
-      ctx.beginPath(); ctx.arc(0, -13, 5, Math.PI, 0); ctx.closePath(); ctx.fill();
-      // Antenna
-      ctx.strokeStyle = '#90a4ae'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(0,-18); ctx.lineTo(0,-26); ctx.stroke();
-      ctx.fillStyle = '#ffcc02';
-      ctx.beginPath(); ctx.arc(0,-26,2,0,Math.PI*2); ctx.fill();
-      // Rotors (2 small)
-      ctx.strokeStyle = 'rgba(200,220,255,0.8)'; ctx.lineWidth=1;
-      [-10,10].forEach(ox => {
-        ctx.save(); ctx.translate(ox,-10);
-        ctx.rotate(u.cooldown*30);
-        ctx.beginPath(); ctx.moveTo(-7,0); ctx.lineTo(7,0); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(0,-7); ctx.lineTo(0,7); ctx.stroke();
-        ctx.restore();
-      });
+      const [light, mid, dark] = this.ballColor[u.side];
+      wire(ctx, '#39434f', 1.4, [-6, -7], [-9, -1], [-4, -1]); wire(ctx, '#39434f', 1.4, [6, -7], [9, -1], [4, -1]);
+      wire(ctx, '#4a5664', 2.4, [-17, -14], [17, -14]);
+      ctx.fillStyle = mid; ctx.beginPath(); ctx.ellipse(0, -11.5, 10, 5.4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = light; ctx.beginPath(); ctx.ellipse(-0.6, -13.6, 7.4, 2.7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(0, -8, 6, 2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0c2b45'; ctx.beginPath(); ctx.arc(5, -6.4, 3.1, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#9fe8ff'; ctx.beginPath(); ctx.arc(5.9, -5.8, 1.3, 0, Math.PI * 2); ctx.fill();
+      wire(ctx, '#90a4ae', 1.2, [0, -16], [0, -24]); ctx.fillStyle = Math.sin(now() * 7) > 0 ? '#ff5a3c' : '#ffd76a'; ctx.beginPath(); ctx.arc(0, -24.5, 1.8, 0, Math.PI * 2); ctx.fill();
+      rotor(ctx, -17, -17.4, 10.5, 2, 34); rotor(ctx, 17, -17.4, 10.5, 2, -34);
     }
   },
 
@@ -1167,18 +1156,14 @@ const UNIT_DEFS = {
     name: 'Mini Drone', hp: 120, maxHp: 120,
     dmg: 18, rate: 4, range: 5, speed: 2.5,
     h: 14, isFlying: true, isMiniDrone: true,
-    ballColor: ['#1a237e','#7f0000'],
+    ballColor: [['#a9d0ff', '#2f7de0', '#123f86'], ['#ffb1a3', '#d9423a', '#741518']],
     draw(ctx, u) {
-      const bc = this.ballColor[u.side];
-      ctx.fillStyle = bc;
-      ctx.beginPath(); ctx.ellipse(0,-7,8,3,0,0,Math.PI*2); ctx.fill();
-      ctx.fillStyle = '#cfd8dc';
-      ctx.beginPath(); ctx.arc(0,-8,3,0,Math.PI*2); ctx.fill();
-      ctx.strokeStyle='rgba(180,200,255,0.9)'; ctx.lineWidth=1;
-      ctx.save(); ctx.translate(0,-7); ctx.rotate(u.cooldown*25);
-      ctx.beginPath(); ctx.moveTo(-7,0); ctx.lineTo(7,0); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0,-7); ctx.lineTo(0,7); ctx.stroke();
-      ctx.restore();
+      const [light, mid] = this.ballColor[u.side];
+      wire(ctx, '#4a5664', 1.8, [-9, -9], [9, -9]);
+      ctx.fillStyle = mid; ctx.beginPath(); ctx.ellipse(0, -7.4, 5.6, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = light; ctx.beginPath(); ctx.ellipse(-0.4, -8.8, 3.8, 1.6, 0, 0, Math.PI * 2); ctx.fill();
+      wire(ctx, '#0f141b', 1.5, [1, -4.6], [8, -4]);
+      rotor(ctx, -9, -11.6, 7, 2, 36); rotor(ctx, 9, -11.6, 7, 2, -36);
     }
   },
 
@@ -1368,28 +1353,25 @@ const UNIT_DEFS = {
     dmg: 20, rate: 10, range: 6, speed: 1.0,
     h: 28, isFlying: true, isAHCP: true,
     rocketDmg: 200, rocketSplashR: 2.5,
-    ballColor: ['#1a237e','#7f0000'],
+    ballColor: [['#a9bdd8', '#4a6285', '#22314a'], ['#f0a99c', '#a83a32', '#571418']],
+    // Slim, two seats one behind the other, a gun under its chin and short wings full of rockets
     draw(ctx, u) {
-      const bc = this.ballColor[u.side];
-      const t = typeof state !== 'undefined' ? state.time : 0;
-      ctx.save(); ctx.translate(0, -20);
-      for (let i = 0; i < 2; i++) {
-        ctx.save(); ctx.rotate(t * 12 + i * Math.PI);
-        ctx.fillStyle = 'rgba(200,220,255,0.85)';
-        ctx.beginPath(); ctx.ellipse(0, 0, 28, 3, 0, 0, Math.PI*2); ctx.fill();
-        ctx.restore();
-      }
-      ctx.restore();
-      ctx.fillStyle = '#37474f'; ctx.fillRect(-20, -14, 38, 12);
-      ctx.fillStyle = '#546e7a';
-      ctx.beginPath(); ctx.moveTo(18,-13); ctx.lineTo(18,-3); ctx.lineTo(30,-8); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#80deea'; ctx.fillRect(10,-12,10,7);
-      ctx.fillStyle = '#455a64'; ctx.fillRect(-28,-10,10,5);
-      ctx.save(); ctx.translate(-28,-8); ctx.rotate(t*15);
-      ctx.fillStyle='rgba(180,200,220,0.85)'; ctx.fillRect(-9,-1,18,2); ctx.restore();
-      ctx.fillStyle = bc; ctx.fillRect(0,-3,14,7);
-      ctx.fillStyle='#263238'; for(let i=0;i<3;i++) ctx.fillRect(1+i*4,-2,3,5);
-      ctx.fillStyle='#263238'; ctx.fillRect(16,-7,14,4); ctx.fillRect(28,-8,3,6);
+      const [light, mid, dark] = this.ballColor[u.side];
+      wire(ctx, '#39434f', 1.8, [3, -7], [7, -0.5]); wire(ctx, '#39434f', 1.6, [-38, -13], [-40, -5]);
+      ctx.fillStyle = '#1b222b'; for (const [x, y, r] of [[7, -1, 3.2], [-40, -4.6, 2]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+      shape(ctx, dark, [-10, -18], [-46, -15.5], [-46, -12.5], [-10, -8]); shape(ctx, mid, [-10, -19], [-46, -15.5], [-46, -14.2], [-10, -14]);        // the tail
+      shape(ctx, dark, [-39, -15], [-47, -28], [-51, -28], [-46.5, -12.5]); shape(ctx, light, [-47, -28], [-51, -28], [-50.2, -25.4], [-45.4, -25.4]);
+      shape(ctx, mid, [-44, -13.4], [-52, -13.4], [-52, -11.6], [-44, -11.6]);
+      ctx.fillStyle = mid; ctx.beginPath(); ctx.moveTo(-14, -8); ctx.lineTo(-14, -20); ctx.lineTo(-2, -23); ctx.lineTo(7, -20.5); ctx.lineTo(19, -15.5); ctx.bezierCurveTo(27, -14, 31, -11, 32, -8.5); ctx.bezierCurveTo(30, -5.4, 22, -4.8, 14, -5); ctx.lineTo(-8, -5); ctx.closePath(); ctx.fill();
+      shape(ctx, dark, [-14, -9.4], [31, -8], [27, -5.4], [-8, -5]);
+      shape(ctx, '#0c2b45', [-1, -21.8], [6.4, -20], [8.6, -14.4], [-3, -14.4]); shape(ctx, '#0c2b45', [9, -18.6], [18.6, -14.8], [21, -11], [10.6, -11.6]);     // the two seats
+      shape(ctx, '#9fe8ff', [0.4, -20.2], [4.6, -19.2], [5.6, -17], [-0.4, -17]); shape(ctx, '#9fe8ff', [10.6, -16.8], [16.2, -14.4], [16.8, -13], [11.4, -13.4]);
+      ctx.fillStyle = '#39434f'; ctx.fillRect(-15, -24.5, 15, 6); ctx.fillStyle = light; ctx.fillRect(-13, -24.5, 11, 1.6); ctx.fillStyle = '#ff9a3c'; ctx.fillRect(-16.6, -23, 2, 3);      // the engine
+      shape(ctx, dark, [-7, -13], [5, -13], [2, -10], [-9, -10]); pod(ctx, -10, -10.2, 15);                                                       // the wing on this side
+      if (!(u.ahcpRocketTimer > 2)) { ctx.fillStyle = '#f4f7fa'; ctx.fillRect(-7, -4.8, 13, 2.2); shape(ctx, '#ff5a3c', [6, -4.8], [9.6, -3.7], [6, -2.6]); }                     // its big rocket, until it is fired
+      ctx.fillStyle = '#1b222b'; ctx.beginPath(); ctx.arc(20, -4.6, 2.5, 0, Math.PI * 2); ctx.fill(); wire(ctx, '#0f141b', 1.8, [20, -4], [31, -2.6]);      // the gun
+      tailRotor(ctx, -47, -21, 6.6);
+      rotor(ctx, -3, -29.5, 39, 4, 21);
     }
   },
 
@@ -1479,27 +1461,22 @@ const UNIT_DEFS = {
     name: 'Transport Heli', hp: 900, maxHp: 900,
     dmg: 0, rate: 0, range: 4, speed: 1.1,
     h: 28, isFlying: true, isTransportHeli: true, noBaseDamage: true,
-    ballColor: ['#1b5e20','#7f0000'],
+    ballColor: [['#b4cf8e', '#5f8440', '#33491f'], ['#f0b48e', '#b0532f', '#5f2413']],
+    // Long, with a rotor at each end. The soldiers sit behind the round windows until they jump
     draw(ctx, u) {
-      const bc = this.ballColor[u.side];
-      const t = typeof state !== 'undefined' ? state.time : 0;
-      ctx.save(); ctx.translate(0,-20);
-      for(let i=0;i<2;i++){
-        ctx.save(); ctx.rotate(t*10+i*Math.PI);
-        ctx.fillStyle='rgba(200,220,255,0.8)';
-        ctx.beginPath(); ctx.ellipse(0,0,30,3,0,0,Math.PI*2); ctx.fill();
-        ctx.restore();
-      }
-      ctx.restore();
-      ctx.fillStyle='#455a64'; ctx.fillRect(-22,-14,44,13);
-      ctx.fillStyle='#546e7a';
-      ctx.beginPath(); ctx.moveTo(22,-13); ctx.lineTo(22,-2); ctx.lineTo(32,-7); ctx.closePath(); ctx.fill();
-      ctx.fillStyle='#80deea'; ctx.fillRect(14,-12,10,7);
-      ctx.fillStyle=bc; ctx.fillRect(-18,-12,8,10);
-      ctx.fillStyle='#37474f'; ctx.fillRect(-8,-11,6,8);
-      ctx.fillStyle='#37474f'; ctx.fillRect(-30,-10,10,5);
-      ctx.save(); ctx.translate(-30,-8); ctx.rotate(t*14);
-      ctx.fillStyle='rgba(180,200,220,0.8)'; ctx.fillRect(-8,-1,16,2); ctx.restore();
+      const [light, mid, dark] = this.ballColor[u.side];
+      ctx.fillStyle = '#1b222b'; for (const x of [-24, -17, 17]) { ctx.beginPath(); ctx.arc(x, -1.8, 3.2, 0, Math.PI * 2); ctx.fill(); }
+      shape(ctx, dark, [-36, -21], [-31, -34], [-20, -34], [-14, -21]);                        // the tower at the back
+      shape(ctx, mid, [-36, -21], [-33, -29], [-19, -29], [-14, -21]);
+      ctx.fillStyle = mid; ctx.beginPath(); ctx.moveTo(-37, -17); ctx.lineTo(-34, -22); ctx.lineTo(20, -22); ctx.bezierCurveTo(29, -22, 35, -16, 36, -10.5); ctx.bezierCurveTo(35, -5, 29, -3.6, 21, -3.6); ctx.lineTo(-25, -3.6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = light; ctx.beginPath(); ctx.moveTo(-36, -18.4); ctx.lineTo(-34, -22); ctx.lineTo(20, -22); ctx.bezierCurveTo(24, -22, 27, -20.6, 29.4, -18.4); ctx.closePath(); ctx.fill();
+      shape(ctx, dark, [-37, -17], [-25, -3.6], [21, -3.6], [28, -5], [-24, -7]);
+      shape(ctx, dark, [12, -22], [14, -27], [22, -27], [25, -21]);
+      ctx.fillStyle = '#0c2b45'; ctx.beginPath(); ctx.moveTo(22, -18.6); ctx.lineTo(28, -18.6); ctx.bezierCurveTo(32, -16, 34.4, -13.4, 35, -11); ctx.lineTo(22, -11); ctx.closePath(); ctx.fill();
+      shape(ctx, '#9fe8ff', [23.4, -17.2], [27, -17.2], [30, -14], [23.4, -14]);
+      for (let i = 0; i < 5; i++) { ctx.fillStyle = '#0c2b45'; ctx.beginPath(); ctx.arc(-25 + i * 8.6, -12.6, 2.5, 0, Math.PI * 2); ctx.fill(); if (!u.deployed) { ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.arc(-25 + i * 8.6, -12.2, 1.5, 0, Math.PI * 2); ctx.fill(); } }
+      ctx.fillStyle = '#39434f'; ctx.fillRect(-32, -26.5, 12, 4.6); ctx.fillStyle = '#ff9a3c'; ctx.fillRect(-33.6, -25.4, 1.8, 2.6);
+      rotor(ctx, -26, -37.5, 28, 3, 22); rotor(ctx, 18, -30.5, 28, 3, -22);
     }
   },
 
@@ -1742,38 +1719,21 @@ const UNIT_DEFS = {
     name: 'Light Helicopter', hp: 350, maxHp: 350,
     dmg: 25, rate: 4, range: 6, speed: 1.7,
     h: 22, isFlying: true,
-    ballColor: ['#006064','#880e4f'],
+    ballColor: [['#a6f0ee', '#1f9ea8', '#0e525c'], ['#ffb3d0', '#d0407c', '#701c40']],
+    // Small and quick: a glass egg with a thin tail, and a gun on its side
     draw(ctx, u) {
-      const bc = this.ballColor[u.side];
-      const t = typeof state !== 'undefined' ? state.time : 0;
-      // Rotor (2 blades, fast)
-      ctx.save(); ctx.translate(0, -16);
-      for (let i = 0; i < 2; i++) {
-        ctx.save(); ctx.rotate(t * 15 + i * Math.PI);
-        ctx.fillStyle = 'rgba(190,210,255,0.85)';
-        ctx.beginPath(); ctx.ellipse(0, 0, 20, 2.5, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-      }
-      ctx.restore();
-      // Rotor mast
-      ctx.fillStyle = '#546e7a'; ctx.fillRect(-2, -18, 4, 6);
-      // Slim fuselage
-      ctx.fillStyle = bc; ctx.fillRect(-16, -14, 32, 10);
-      // Nose (pointed)
-      ctx.fillStyle = u.side === 0 ? '#00838f' : '#ad1457';
-      ctx.beginPath();
-      ctx.moveTo(16, -14); ctx.lineTo(24, -9); ctx.lineTo(16, -4);
-      ctx.fill();
-      // Cockpit
-      ctx.fillStyle = 'rgba(100,220,255,0.65)'; ctx.fillRect(4, -12, 10, 8);
-      // Tail boom
-      ctx.fillStyle = bc; ctx.fillRect(-28, -11, 14, 5);
-      // Tail rotor
-      ctx.save(); ctx.translate(-29, -9); ctx.rotate(t * 22);
-      ctx.fillStyle = 'rgba(170,190,220,0.85)'; ctx.fillRect(-2, -6, 4, 12); ctx.restore();
-      // Gun pod
-      ctx.fillStyle = '#263238'; ctx.fillRect(8, -5, 10, 4);
-      ctx.fillStyle = '#1a1a1a'; ctx.fillRect(16, -5, 8, 3);
+      const [light, mid, dark] = this.ballColor[u.side];
+      wire(ctx, '#39434f', 1.6, [-9, 0], [13, 0], [17, -2.4]); wire(ctx, '#39434f', 1.3, [-3, -5], [-6, 0]); wire(ctx, '#39434f', 1.3, [6, -5], [8, 0]);
+      shape(ctx, dark, [-8, -15.4], [-37, -15], [-37, -13], [-8, -9]); shape(ctx, mid, [-8, -16], [-37, -15], [-37, -14.2], [-8, -12.6]);
+      shape(ctx, mid, [-32, -15], [-39, -25], [-42.4, -25], [-38, -13]); shape(ctx, dark, [-34, -13.4], [-40, -5.6], [-37, -5.6], [-31, -13.4]);
+      ctx.fillStyle = mid; ctx.beginPath(); ctx.moveTo(-13, -12); ctx.bezierCurveTo(-13, -19, -6, -22.5, 2, -22.5); ctx.bezierCurveTo(13, -22.5, 20, -16, 20, -11); ctx.bezierCurveTo(20, -6, 13, -4, 4, -4); ctx.bezierCurveTo(-6, -4, -13, -6.6, -13, -12); ctx.fill();
+      ctx.fillStyle = light; ctx.beginPath(); ctx.moveTo(-12.4, -14); ctx.bezierCurveTo(-11, -20, -5, -22.5, 2, -22.5); ctx.lineTo(3, -18.6); ctx.bezierCurveTo(-4, -18.6, -9, -17.4, -12.4, -14); ctx.fill();
+      ctx.fillStyle = '#0c2b45'; ctx.beginPath(); ctx.moveTo(4, -21); ctx.bezierCurveTo(13.4, -20.6, 18.6, -15.6, 18.8, -11); ctx.bezierCurveTo(18.4, -8.4, 15, -7.4, 10, -7.4); ctx.lineTo(4, -8.6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#9fe8ff'; ctx.beginPath(); ctx.moveTo(6, -19.4); ctx.bezierCurveTo(11.6, -18.8, 14.8, -16.4, 16, -13.6); ctx.lineTo(6, -14.4); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#39434f'; ctx.fillRect(-7, -25.4, 11, 4);
+      ctx.fillStyle = '#2b333d'; ctx.fillRect(-3, -8.4, 10, 4); wire(ctx, '#0f141b', 1.6, [7, -6.4], [16, -5.8]);
+      tailRotor(ctx, -40, -15, 5.4);
+      rotor(ctx, -1, -28.6, 31, 2, 27);
     }
   },
 
@@ -2074,6 +2034,7 @@ function startGame() {
   state = {
     bases: [mkBase(0), mkBase(1)],
     units: [],
+    bodies: [],            // the dead: body.js
     projectiles: [],
     particles: [],
     boards: [newBoard(0), newBoard(1)],   // where the soldiers come from: board.js
@@ -2174,8 +2135,8 @@ function spawnUnit(side, key) {
   // Spawn behind the base (left side: near left edge, right side: near right edge)
   const x = side === 0 ? 30 : W - 30;
   const id = Math.random().toString(36).slice(2);
-  // Zeros spawn at the top of the screen; other fliers hover above ground
-  const y = def.alwaysAdvance ? 8 : def.isFlying ? UNIT_Y - 72 : UNIT_Y;
+  // Zeros spawn at the top of the screen; other fliers climb from the ground
+  const y = def.alwaysAdvance ? 8 : def.isFlying ? UNIT_Y - 4 : UNIT_Y;
   return {
     id, side, type: key, def,
     lane: def.isTower ? 0 : nextLane++ % LANES,   // which row it is drawn in, nothing else
@@ -2215,6 +2176,7 @@ function spawnUnit(side, key) {
     // Adaptive bot
     adaptMode: null,
     adaptCheckTimer: 0,
+    ...newBody(),          // how it moves: body.js
   };
 }
 
@@ -2235,13 +2197,13 @@ function calcDamage(def, targetDef, dist, targetSide, attackerSide) {
 function spawnMuzzle(x, y, u) {   // u: whose gun, if it is a unit's
   state.particles.push({ type: 'muzzle', x, y, life: 0.12, maxLife: 0.12, dir: u ? u.facing : 0, lane: u?.lane });
 }
-function spawnBlood(x, y) {
+function spawnBlood(x, y, metal) {      // metal: sparks
   for (let i = 0; i < 5; i++) {
     state.particles.push({
-      type: 'blood', x, y,
-      vx: (Math.random() - 0.5) * 80,
-      vy: -Math.random() * 60,
-      life: 0.5, maxLife: 0.5
+      type: 'blood', x, y, metal,
+      vx: (Math.random() - 0.5) * (metal ? 150 : 80),
+      vy: -Math.random() * (metal ? 100 : 60),
+      life: metal ? 0.3 : 0.5, maxLife: 0.5
     });
   }
 }
@@ -2264,7 +2226,7 @@ const midY = u => u.y - u.def.h * UNIT_SCALE / 2;
 
 function spawnProjectile(from, toUnit, dmg, def) {
   state.projectiles.push({
-    x: from.x + from.facing * 8,
+    x: from.x + from.ox + from.facing * 8,
     y: midY(from),
     tx: toUnit.x, ty: midY(toUnit),
     targetUnit: toUnit,
@@ -2326,7 +2288,7 @@ function spawnFlame(u) {
 
 function spawnShotgunBlast(u) {
   const pellets = u.def.pellets || 30;
-  const ox = u.x + u.facing * 8;
+  const ox = u.x + u.ox + u.facing * 8;
   const oy = u.y - u.def.h * UNIT_SCALE / 2;
   const baseAngle = u.facing > 0 ? 0 : Math.PI; // forward direction
   const spread = Math.PI * (10 / 180); // ±10°
@@ -2523,7 +2485,8 @@ function update(dt) {
   }
   for (const u of state.units) {
     if (u.hp <= 0) continue;
-    u.cooldown -= dt;
+    u.cooldown -= dt; u.want = 0;
+    if (helpless(u)) continue;                 // it flies through the air or rolls over the ground
 
     // Shield logic for Tank Mech
     if (u.def.shieldHp && !u.shieldUsed && u.hp <= u.def.shieldHp) {
@@ -2667,8 +2630,7 @@ function update(dt) {
           if (e.side === u.side || e.hp <= 0 || e.def.isFlying) continue;
           const d = Math.hypot(e.x - u.x, e.y - u.y);
           if (d <= swPx && d > 0) {
-            const pushDir = e.x > u.x ? 1 : -1;
-            e.x = Math.max(30, Math.min(W - 30, e.x + pushDir * (1 - d / swPx) * 55));
+            shove(e, u.x, 1.3 * (1 - d / swPx), 250);
           }
         }
         spawnExplosion(u.x, u.y - 10);
@@ -2746,9 +2708,9 @@ function update(dt) {
           for (const e of state.units) {
             if (e.side === u.side || (e.def.isFlying && e !== tgt)) continue;
             const d = Math.hypot(e.x - u.x, e.y - u.y);
-            if (d <= splashPx) damageUnit(e, u.def.kamikazeDmg * (1 - d / splashPx), true);
+            if (d <= splashPx) { damageUnit(e, u.def.kamikazeDmg * (1 - d / splashPx), true); shove(e, u.x, 1 - d / splashPx, u.def.kamikazeDmg); }
           }
-          u.hp = 0;
+          u.hp = 0; u.crashed = true;
         } else if (!state.movePaused) {
           u.x += (dx / dist) * step;
           u.y += (dy / dist) * step;
@@ -2802,7 +2764,7 @@ function update(dt) {
       u.facing = inRange && Math.abs(nearestEnemy.x - u.x) > 4 ? Math.sign(nearestEnemy.x - u.x) : dir;
       u.state = inRange || baseInRange ? 'fight' : 'march';
       if (u.state === 'march') {
-        if (!state.movePaused) u.x += dir * u.def.speed * TILE * UNIT_SCALE * dt * (u.netSlow > 0 ? 0.3 : 1);
+        if (!state.movePaused) u.want = dir * u.def.speed * TILE * UNIT_SCALE * (u.netSlow > 0 ? 0.3 : 1);
       } else {
         u.gatlingTimer -= dt;
         if (u.gatlingState === 'charging') {
@@ -2811,7 +2773,7 @@ function update(dt) {
           u.barrelRot += dt * 18; // spin barrels while firing
           if (u.gatlingTimer <= 0) { u.gatlingState = 'charging'; u.gatlingTimer = 5; }
           else if (u.cooldown < 1e-6 && !(u.empDisabled > 0)) {
-            u.cooldown = 1 / u.def.rate;
+            u.cooldown = 1 / u.def.rate; kick(u, u.def.dmg);
             if (inRange) spawnProjectile(u, nearestEnemy, u.def.dmg, u.def);
             else { applyBaseDamage(enemyBase, u.def.dmg); spawnMuzzle(baseX, GROUND_Y - 40); }
           }
@@ -2825,7 +2787,7 @@ function update(dt) {
       // March forward until the other base is in range
       if (!state.movePaused && !baseInRange) {
       const dir = u.side === 0 ? 1 : -1;
-      u.x += dir * u.def.speed * TILE * UNIT_SCALE * dt;
+      u.want = dir * u.def.speed * TILE * UNIT_SCALE;
       }
       // Fire a salvo of 20 missiles every 10 seconds, spread across the enemy field
       if (u.cooldown < 1e-6) {
@@ -2860,9 +2822,9 @@ function update(dt) {
     if (u.def.isTransportHeli && u.state === 'fight' && !u.deployed) {
       u.deployed = true;
       ['ar','ar','riot','riot'].forEach((type, i) => {
-        const p = spawnUnit(u.side, type); p.x = u.x + (i - 1.5) * 12; state.units.push(p);
+        const p = spawnUnit(u.side, type); state.units.push(p);
+        Object.assign(p, { x: u.x + (i - 1.5) * 9, y: u.y + 4 + (i % 2) * 7, vx: (i - 1.5) * 20, vy: 10, chute: true });
       });
-      spawnExplosion(u.x, u.y);
     }
 
     // Combat Engineer: build cover every 8s in fight state
@@ -2882,10 +2844,10 @@ function update(dt) {
       const toSpawn = ['riot','riot','riot','pistol','pistol','ar','ar'];
       toSpawn.forEach((type, i) => {
         const p = spawnUnit(u.side, type);
-        p.x = u.x + (i - 3) * 10;
+        Object.assign(p, { x: u.x + (i - 3) * 4, y: u.y - 5, vx: (i - 3) * 17, vy: -70 - Math.random() * 35 });
         state.units.push(p);
       });
-      spawnExplosion(u.x, u.y - 20);
+      puff(u.x, 5);
     }
 
     // Truck deploy: spawn 3 pistols every 5 seconds while in combat
@@ -2896,10 +2858,10 @@ function update(dt) {
         u.truckTimer = 5;
         for (let i = 0; i < 3 && !full(u.side); i++) {
           const p = spawnUnit(u.side, 'pistol');
-          p.x = u.x + (i - 1) * 8;
+          Object.assign(p, { x: u.x + (i - 1) * 4, y: u.y - 5, vx: (i - 1) * 26, vy: -70 - Math.random() * 35 });
           state.units.push(p);
         }
-        spawnExplosion(u.x, u.y - 20);
+        puff(u.x, 3);
       }
     }
 
@@ -2921,7 +2883,7 @@ function update(dt) {
     if (u.state === 'march' && !state.movePaused && !u.def.isTower) {
       const dir = u.side === 0 ? 1 : -1;
       const netMult = u.netSlow > 0 ? 0.3 : 1.0;
-      u.x += dir * u.def.speed * TILE * UNIT_SCALE * dt * netMult;
+      u.want = dir * u.def.speed * TILE * UNIT_SCALE * netMult;
     } else if (u.state === 'fight' && u.cooldown < 1e-6 && !(u.empDisabled > 0) && (!u.def.burstCycle || u.burstAmmo > 0) && !(u.def.isTower && state.turretFrozen) && (!u.def.isHMG || u.hmgSetup)) {
       // For burst units: consume one burst bullet; for normal units: standard rate
       if (u.def.burstCycle) {
@@ -2935,8 +2897,9 @@ function update(dt) {
       } else {
         u.cooldown = 1 / u.def.rate;
       }
-      const muzzleX = u.x + u.facing * 12;
+      const muzzleX = u.x + u.ox + u.facing * 12;
       spawnMuzzle(muzzleX, u.y - u.def.h * UNIT_SCALE / 2, u);
+      kick(u, u.def.dmg * (u.def.volleyCount || 1) * (u.def.isShotgun ? 12 : 1));
 
       if (u.target && u.target.hp > 0) {
         const dist = Math.abs(u.target.x - u.x) / TILE;
@@ -2957,7 +2920,7 @@ function update(dt) {
             if (e.side === u.side || e.hp <= 0 || e.def.isFlying) continue;
             const eY = midY(e);
             const inLine = u.facing > 0 ? (e.x > u.x && e.x <= beamEndX) : (e.x < u.x && e.x >= beamEndX);
-            if (inLine && Math.abs(eY - beamY) < 20) damageUnit(e, u.def.dmg);
+            if (inLine && Math.abs(eY - beamY) < 20) { damageUnit(e, u.def.dmg); struck(e, u.facing, u.def.dmg); }
           }
           // Laser beam particle
           state.particles.push({ type: 'laser', lane: u.lane, x: u.x, y: beamY, endX: beamEndX, endY: beamY, life: 0.08, maxLife: 0.08 });
@@ -3041,7 +3004,7 @@ function update(dt) {
         for (const u of state.units) {
           if (u.side === p.side || u.hp <= 0 || u.def.isTower) continue;
           const d = Math.hypot(u.x - p.tx, u.y - p.ty);
-          if (d <= splashPx) damageUnit(u, (p.def.clusterDmg || 400) * (1 - d / splashPx), true);
+          if (d <= splashPx) { damageUnit(u, (p.def.clusterDmg || 400) * (1 - d / splashPx), true); shove(u, p.tx, 1 - d / splashPx, p.def.clusterDmg || 400); }
         }
         continue;
       }
@@ -3053,7 +3016,7 @@ function update(dt) {
         for (const u of state.units) {
           if (u.side === p.side || u.def.isTower) continue;
           const d = Math.hypot(u.x - p.tx, u.y - p.ty);
-          if (d <= splashPx) damageUnit(u, p.dmg * (1 - d / splashPx), true);
+          if (d <= splashPx) { damageUnit(u, p.dmg * (1 - d / splashPx), true); shove(u, p.tx, 1 - d / splashPx, p.dmg); }
         }
       }
       continue;
@@ -3094,21 +3057,24 @@ function update(dt) {
     const reachedDest = dist <= step;
 
     if (hitUnit) {
+      const way = Math.sign(dx) || (p.side === 0 ? 1 : -1);
       p.done = true;
       damageUnit(hitUnit, p.dmg);
       // Net Launcher: slow target 70% for 2s
       if (p.type === 'netlauncher') hitUnit.netSlow = 2;
       if (p.type === 'rpg' || p.type === 'soviet' || p.type === 'artillery' || p.type === 'heavytank' || p.type === 'tank' || p.type === 'javelin' || p.type === 'clusterarty' || p.type === 'napalm' || p.type === 'ifv' || p.type === 'flak' || p.type === 'adaptbot' || p.type === 'spg' || p.type === 'missile') {
         spawnExplosion(p.x, p.y);
+        shove(hitUnit, hitUnit.x - way, 1, p.dmg);
         const splashPx = (p.def.splashR || 2) * TILE * UNIT_SCALE;
         for (const u of state.units) {
           if (u === hitUnit || u.def.isTower) continue;
           const d = Math.hypot(u.x - p.x, u.y - p.y);
-          if (d <= splashPx) damageUnit(u, (p.def.splashDmg || p.dmg * 0.5) * (1 - d / splashPx), true);
+          if (d <= splashPx) { damageUnit(u, (p.def.splashDmg || p.dmg * 0.5) * (1 - d / splashPx), true); shove(u, p.x, 1 - d / splashPx, p.def.splashDmg || p.dmg * 0.5); }
         }
         if (p.type === 'napalm') spawnNapalmZone(p);
       } else {
-        spawnBlood(p.x, p.y);
+        spawnBlood(p.x, p.y, onWheels(hitUnit) || hitUnit.def.isFlying);
+        struck(hitUnit, way, p.dmg);
       }
     } else if (reachedDest) {
       p.done = true;
@@ -3143,16 +3109,23 @@ function update(dt) {
   }
   state.flames = state.flames.filter(f => f.life > 0);
 
+  for (const u of state.units) if (u.hp > 0) moveBody(u, dt);
+  moveBodies(dt);
+
   // Particles
   const smoke = [];
   for (const pt of state.particles) {
     pt.life -= dt;
     if (pt.vx !== undefined) { pt.x += pt.vx * dt; pt.y += pt.vy * dt; }
-    if (pt.type === 'explosion') { pt.vy += 200 * dt; }
+    if (pt.type === 'explosion' || pt.type === 'blood' || pt.type === 'bit') {      // they fall, and jump once more from the ground
+      pt.vy += (pt.type === 'bit' ? PULL : 200) * dt;
+      if (pt.spin) pt.tilt += pt.spin * dt;
+      if (pt.y > UNIT_Y && pt.vy > 0) { pt.y = UNIT_Y; pt.vy *= -0.4; pt.vx *= 0.6; if (pt.spin) pt.spin *= 0.6; }
+    }
     if (pt.type === 'wreck') {
       pt.vy += 170 * dt; pt.dir += pt.spin * dt;
       if (Math.random() < 0.6) smoke.push({ type: 'smoke', x: pt.x, y: pt.y, life: 0.9, maxLife: 0.9, size: 6 });
-      if (pt.y > UNIT_Y) { pt.life = 0; spawnExplosion(pt.x, UNIT_Y); }
+      if (pt.y > UNIT_Y) { pt.life = 0; spawnExplosion(pt.x, UNIT_Y); bits({ x: pt.x, y: UNIT_Y, side: pt.unit.side, lane: pt.unit.lane }, 6); }
     }
   }
   state.particles = state.particles.filter(p => p.life > 0).concat(smoke);
@@ -3162,7 +3135,7 @@ function update(dt) {
     if (u.hp <= 0 && !u.killCounted) {
       u.killCounted = true;
       state.kills[u.side === 0 ? 1 : 0]++;
-      if (u.def.isJet && u.dir !== undefined) wreck(u);
+      if (u.def.isJet && u.dir !== undefined) wreck(u); else fallen(u);
     }
   }
   state.units = state.units.filter(u => u.hp > 0);
@@ -3216,7 +3189,11 @@ const BLAST = 2.6;       // seconds a nuke is seen
 const nukeZone = side => side === 0 ? [80, W / 2] : [W / 2, W - 80];
 function nuke(base) {
   const [from, to] = nukeZone(base.side), hit = o => o.x >= from && o.x <= to;
-  for (const u of state.units) if (hit(u) && !u.def.isTower) { spawnExplosion(u.x, midY(u)); u.hp = 0; }
+  const away = base.side === 0 ? 1 : -1;
+  for (const u of state.units) if (hit(u) && !u.def.isTower) {
+    spawnExplosion(u.x, midY(u)); u.hp = 0;
+    Object.assign(u, { vx: away * (50 + Math.random() * 150), vy: -90 - Math.random() * 130, rolls: true });      // thrown away from the base
+  }
   for (const p of state.projectiles) if (hit(p)) p.done = true;
   state.flames = state.flames.filter(f => !hit(f));
   state.barriers = state.barriers.filter(b => !hit(b));
@@ -3233,11 +3210,12 @@ function show(id, what, value) {   // touches the page only when something chang
   else if (what === 'life') document.getElementById(id).dataset.life = value;
   else document.getElementById(id).textContent = value;
 }
+const thousands = n => String(n).replace(/\B(?=(\d{3})+$)/g, ',');      // 100,000
 function updateUI() {
   ['left', 'right'].forEach((name, side) => {
     const b = state.bases[side];
     show(name + '-hp-bar', 'width', (b.hp / b.maxHp * 100) + '%');
-    show(name + '-hp-text', 'text', `${Math.ceil(b.hp)} / ${b.maxHp}`);
+    show(name + '-hp-text', 'text', thousands(Math.ceil(b.hp)) + (boards.at.length > 1 ? ' / ' + thousands(b.maxHp) : ''));
     show(name + '-lives', 'life', b.life);
   });
   show('status', 'text', `Units: ${state.units.length}`);
@@ -3290,7 +3268,7 @@ const FLAME = document.createElement('canvas');
 // can be seen: `size` times. High up it is less, so that the planes stay on the screen.
 const FONT = 'system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
 const LANES = 4;   // the units walk in rows one behind the other, otherwise an army is one heap
-const view = { w: 0, h: 0, sharp: 1, k: 1, ground: 0, size: 1, high: 1, feet: 0, lane: 0, name: 14, back: document.createElement('canvas') };
+const view = { w: 0, h: 0, sharp: 1, k: 1, ground: 0, size: 1, high: 1, wall: 0, feet: 0, lane: 0, name: 14, back: document.createElement('canvas') };
 function fit() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
@@ -3298,9 +3276,11 @@ function fit() {
   const size = Math.max(1.5, Math.min(2.6 * k, Math.max(1.9 * k, ground / 170))) / k;
   const top = document.getElementById('ui').offsetTop + 66;   // the highest planes fly below the bars
   Object.assign(view, { w, h, sharp, k, ground, size, name: 14 / k, feet: below * 0.45 / k, lane: below * 0.18 / k,
-    high: Math.max(0.3, Math.min(size, ((ground - top) / k - 30 * size) / (UNIT_Y - 8 - 30))) });
+    high: Math.max(0.3, Math.min(size, ((ground - top) / k - 30 * size) / (UNIT_Y - 8 - 30))),
+    wall: Math.min(size, (ground - top + 8) / k / 69 - 0.52) });      // the tallest base, with its lights, ends below the bars as well
   canvas.width = view.back.width = Math.round(w * sharp); canvas.height = view.back.height = Math.round(h * sharp);
   scenery(view.back.getContext('2d'));
+  shadesOf = {};
   if (state) draw();
 }
 // a height of the battle, as it is drawn
@@ -3377,13 +3357,21 @@ function draw() {
     ctx.globalAlpha = 1;
   }
 
+  if (!state.paused) makeRoom();
   for (const u of state.units) if (u.trail) drawTrail(u);
 
   // Particles (behind units)
   for (const pt of state.particles) {
-    if (pt.type === 'smoke') {
+    if (pt.type === 'bit') {
+      ctx.save(); ctx.globalAlpha = Math.min(1, pt.life * 3);
+      ctx.translate(pt.x, high(pt.y) + row(pt.lane)); ctx.rotate(pt.tilt); ctx.fillStyle = pt.color;
+      ctx.fillRect(-pt.wide * big / 2, -pt.high * big / 2, pt.wide * big, pt.high * big);
+      ctx.restore();
+      continue;
+    }
+    if (pt.type === 'smoke' || pt.type === 'dust') {
       const a = pt.life / pt.maxLife;
-      ctx.fillStyle = `rgba(190,196,210,${a * 0.4})`;
+      ctx.fillStyle = pt.type === 'dust' ? `rgba(196,178,140,${a * 0.45})` : `rgba(190,196,210,${a * 0.4})`;
       ctx.beginPath(); ctx.arc(pt.x, high(pt.y), pt.size * (1.7 - a) * big * 0.7, 0, Math.PI * 2); ctx.fill();
       continue;
     }
@@ -3399,15 +3387,18 @@ function draw() {
     if (pt.type !== 'blood' && pt.type !== 'explosion') continue;
     const a = pt.life / pt.maxLife, blood = pt.type === 'blood';
     ctx.globalAlpha = a;
-    ctx.fillStyle = blood ? '#c62828' : a > 0.5 ? '#ff9800' : '#ef5350';
+    ctx.fillStyle = blood ? pt.metal ? '#ffe28a' : '#c62828' : a > 0.5 ? '#ff9800' : '#ef5350';
     ctx.beginPath();
-    ctx.arc(pt.x, high(pt.y), (blood ? 3 : pt.size * a) * big, 0, Math.PI * 2);
+    ctx.arc(pt.x, high(pt.y), (blood ? pt.metal ? 1.4 : 3 : pt.size * a) * big, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
   }
 
-  // Units, those at the back first
-  for (let lane = 0; lane < LANES; lane++) for (const u of state.units) if (u.lane === lane) drawUnit(u);
+  // Units, those at the back first. The dead lie behind the living of their row
+  for (let lane = 0; lane < LANES; lane++) {
+    for (const b of state.bodies) if (b.lane === lane) drawBody(b);
+    for (const u of state.units) if (u.lane === lane) drawUnit(u);
+  }
 
   // Muzzle flashes
   for (const pt of state.particles) {
@@ -3624,7 +3615,7 @@ function drawBeacon() {
 
 // The front wall of a base stands where the rules have it, at 80 and at 720
 function drawBase(base) {
-  const side = base.side, dir = side === 0 ? 1 : -1, tall = (48 + base.life * 7) * view.size, wide = 75;      // a taller wall for every life
+  const side = base.side, dir = side === 0 ? 1 : -1, tall = (48 + base.life * 7) * view.wall, wide = 75;      // a taller wall for every life
   ctx.save();
   ctx.translate(side === 0 ? 80 : W - 80, GROUND_Y + view.feet * 0.7);
   ctx.scale(dir, 1);   // both are drawn as the left one: the wall ends at 0, the gun looks to the right
@@ -3668,26 +3659,34 @@ function drawBase(base) {
 const BASE = [['#1f7fe0', '#0d3f8f'], ['#d33a33', '#7f0f0f']].map(colors => shades(ctx, -1, -1, 0, 0, ...colors));
 
 function drawUnit(u) {
-  const { def } = u, size = sizeOf(def), y = high(u.y) + row(u.lane);
+  const { def } = u, size = sizeOf(def), s = UNIT_SCALE * size, y = high(u.y) + row(u.lane), x = u.x + u.ox;
   // Shadow (always on ground, larger/faded for flying units)
-  ctx.fillStyle = def.isFlying ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.35)';
+  ctx.fillStyle = def.isFlying ? 'rgba(0,0,0,0.18)' : inAir(u) ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.35)';
   ctx.beginPath();
-  ctx.ellipse(u.x, high(UNIT_Y) + row(u.lane) + 1, (def.isFlying ? 11 : 8) * size, 2.5 * size, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, high(UNIT_Y) + row(u.lane) + 1, (def.isFlying ? 11 : 8) * size, 2.5 * size, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Unit body + weapon (local-space: origin = feet, facing right)
   ctx.save();
-  ctx.translate(u.x, y);
+  ctx.translate(x, y);
   if (u.trail) { ctx.rotate(slant(u.dir)); ctx.scale(1, Math.sign(u.roll) * Math.max(0.25, Math.abs(u.roll))); }      // a jet: nose first, and it rolls over when it turns round
-  else if (u.facing < 0) ctx.scale(-1, 1);
+  else {
+    // it hops with every step, leans, rolls, and is pressed flat for a moment when it lands
+    const [hop, lean] = gait(u), mid = pivot(def, onWheels(u)) * s;
+    ctx.translate(0, -hop * s - mid); ctx.rotate(u.tilt + lean);
+    if (u.chute) drawChute(u, size);
+    ctx.translate(0, mid);
+    if (u.flat > 0.02) ctx.scale(1 + u.flat * 0.5, 1 - u.flat);
+    if (u.facing < 0) ctx.scale(-1, 1);
+  }
   if (u.diveAngle) ctx.rotate(u.diveAngle); // Zero dive tilt
-  ctx.scale(UNIT_SCALE * size, UNIT_SCALE * size);
+  ctx.scale(s, s);
   def.draw(ctx, u);
   ctx.restore();
 
   // HP bar, once it was hit
   if (u.hp >= u.maxHp) return;
-  const bw = 13 * size, bh = 2 * size, bx = u.x - bw / 2, by = y - def.h * UNIT_SCALE * size - bh;
+  const bw = 13 * size, bh = 2 * size, bx = x - bw / 2, by = y - def.h * UNIT_SCALE * size - bh;
   const pct = Math.max(0, u.hp / u.maxHp);
   ctx.fillStyle = 'rgba(0,0,0,0.75)';
   ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
@@ -3708,7 +3707,7 @@ function drawNames() {
     if (taken.length > most) break;
     const label = u.def.name, half = ctx.measureText(label).width / 2 + 2, size = sizeOf(u.def);
     let y = high(u.y) + row(u.lane) - u.def.h * UNIT_SCALE * size - 2.6 * size, free = false;
-    const x = Math.max(half, Math.min(W - half, u.x));
+    const x = Math.max(half, Math.min(W - half, u.x + u.ox));
     for (let i = 0; i < 3 && !free; i++, y -= px) {
       const hit = taken.filter(o => Math.abs(o.x - x) < o.half + half && Math.abs(o.y - y) < px);
       if (hit.some(o => o.label === label && o.side === u.side)) break;
