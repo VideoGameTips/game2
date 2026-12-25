@@ -18,10 +18,12 @@ const weightOf = type => WEIGHT[type] || 1;
 const onWheels = u => !u.def.isFlying && weightOf(u.type) >= 2;
 const near = (v, most) => Math.max(-most, Math.min(most, v));
 const either = () => (Math.random() < 0.5 ? -1 : 1);
+const upright = tilt => tilt - Math.round(tilt / Math.PI / 2) * Math.PI * 2;      // the same without the whole turns
+const nudge = (u, by) => { u.vx = near(u.vx + by, u.def.isFlying ? 90 : 60); };      // many hits at once push no further than this
 
 // What a new unit needs for all this
 const newBody = () => ({ want: 0, vx: 0, vy: 0, tilt: 0, spin: 0, rolls: false, steady: 0, chute: false, walked: 0, flat: 0, ox: 0, sway: Math.random() * 7 });
-const inAir = u => !u.def.isFlying && (u.y < UNIT_Y - 0.01 || u.vy < 0);
+const inAir = u => !u.def.isFlying && (u.y < UNIT_Y || u.vy < 0);
 const helpless = u => u.rolls || inAir(u);                         // it neither walks nor shoots
 
 // One step for one unit. The planes that fly by themselves (jet, Zero) and the towers are not moved here
@@ -40,7 +42,7 @@ function moveBody(u, dt) {
     // A ball on the ground: it rolls until it has lost its speed, and gets up
     u.vx -= near(u.vx, 150 * dt);
     u.x += u.vx * dt; u.spin = u.vx / 9; u.tilt += u.spin * dt;
-    if (Math.abs(u.vx) < 10) { u.rolls = false; u.steady = 2.5; u.tilt -= Math.round(u.tilt / Math.PI / 2) * Math.PI * 2; }
+    if (Math.abs(u.vx) < 10) { u.rolls = false; u.steady = 2.5; u.tilt = upright(u.tilt); }
   } else {
     // Feet or wheels bring it to the speed it wants, the heavy ones slowly. Wheels: the nose goes up when it starts and down when it stops
     const push = near(u.want - u.vx, (wheels ? 95 / Math.sqrt(heavy) : 170) * dt);
@@ -52,8 +54,9 @@ function moveBody(u, dt) {
   u.x = Math.max(12, Math.min(W - 12, u.x));
 }
 function land(u) {
-  const hard = u.vy; u.y = UNIT_Y;
+  const hard = u.vy; u.y = UNIT_Y; u.tilt = upright(u.tilt);
   if (hard > 70) puff(u.x, 2);
+  if (Math.abs(u.tilt) > 1 && !onWheels(u)) u.rolls = true;          // not on its feet
   if (u.rolls && hard > 60) { u.vy = -hard * 0.32; u.vx *= 0.75; u.spin = u.vx / 9 + (Math.random() - 0.5) * 4; return; }      // it bounces
   u.vy = 0; u.flat = Math.min(0.4, hard / 350); u.chute = false;
   if (onWheels(u)) { u.rolls = false; u.steady = 1.5; u.spin += (Math.random() - 0.5) * 3; }
@@ -72,8 +75,8 @@ function hover(u, dt) {
 function shove(u, x, at, dmg) {
   if (u.def.isTower || u.def.isJet || u.def.alwaysAdvance || !(at > 0)) return;
   const away = u.pushed = Math.sign(u.x - x) || either(), power = (55 + Math.min(dmg, 500) * 0.4) * at / weightOf(u.type) ** 0.8;
-  if (u.def.isFlying) { u.vx += away * power * 0.3; u.vy -= power * 0.25; u.spin += away * Math.min(3, power * 0.025); return; }
-  if (u.chute || u.steady > 0 && u.hp > 0 || power < 42) { u.spin += away * Math.min(2.5, power * 0.035); if (!helpless(u)) u.vx += away * Math.min(20, power * 0.3); return; }
+  if (u.def.isFlying) { nudge(u, away * power * 0.3); u.vy = near(u.vy - power * 0.25, 90); u.spin = near(u.spin + away * power * 0.025, 3); return; }
+  if (u.chute || u.steady > 0 && u.hp > 0 || power < 42) { u.spin = near(u.spin + away * Math.min(2.5, power * 0.035), 9); if (!helpless(u)) nudge(u, away * Math.min(20, power * 0.3)); return; }
   const most = u.hp > 0 ? 1 : 1.7;                                 // who lives does not fly as far
   u.vx = near(u.vx + away * power * (0.3 + Math.random() * 0.25), 60 * most);
   u.vy = Math.max(-115 * most, -power * (0.6 + Math.random() * 0.25));
@@ -84,10 +87,10 @@ function shove(u, x, at, dmg) {
 function struck(u, way, dmg) {
   if (u.def.isTower || u.def.isJet || u.def.alwaysAdvance) return;
   const light = weightOf(u.type) ** 0.8, hard = dmg / light;
-  u.pushed = way; u.spin += way * Math.min(2.4, hard * 0.022);
+  u.pushed = way; u.spin = near(u.spin + way * Math.min(2.4, hard * 0.022), u.def.isFlying ? 3 : 9);
   if (helpless(u)) return;
   if (hard > 240 && !(u.steady > 0) && !u.def.isFlying) { u.vx = way * 30; u.vy = -42; u.rolls = !onWheels(u); return; }      // bowled over
-  u.vx += way * Math.min(26, hard * 0.11);
+  nudge(u, way * Math.min(26, hard * 0.11));
 }
 // The kick of a gun
 function kick(u, dmg) {
@@ -123,7 +126,7 @@ function moveBodies(dt) {
       b.vy += PULL * (b.air ? 0.55 : 1) * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.tilt += b.spin * dt;
       if (b.y >= UNIT_Y) {
         const hard = b.vy; b.y = UNIT_Y;
-        if (b.air) { b.air = false; b.life = 2.5; spawnExplosion(b.x, UNIT_Y - 4); bits(b, 4); b.vx *= 0.4; b.vy = -hard * 0.2; b.spin = 0; b.tilt = near(b.tilt - Math.round(b.tilt / Math.PI / 2) * Math.PI * 2, 0.5); }
+        if (b.air) { b.air = false; b.life = 2.5; spawnExplosion(b.x, UNIT_Y - 4); bits(b, 4); b.vx *= 0.4; b.vy = -hard * 0.2; b.spin = 0; b.tilt = near(upright(b.tilt), 0.5); }
         else if (hard > 55) { puff(b.x, b.man ? 2 : 4); b.vy = -hard * (b.man ? 0.38 : 0.2); b.vx *= 0.8; if (!b.man) b.spin *= -0.5; }
         else b.vy = 0;
       }
@@ -173,7 +176,7 @@ let shadesOf = {};
 function shadeOf(b) {
   return shadesOf[b.type + b.side] ??= (() => {
     const z = Math.min(4, Math.max(1, view.k * view.sharp * sizeOf(b.def) * UNIT_SCALE)), R = b.def.isBoss ? 110 : 62, el = document.createElement('canvas'), c = el.getContext('2d');
-    el.width = el.height = Math.ceil(2 * R * z); el.z = z; el.R = R;
+    el.width = el.height = Math.ceil(2 * R * z); el.R = R;
     c.scale(z, z); c.translate(R, R);
     b.def.draw(c, spawnUnit(b.side, b.type));
     c.globalCompositeOperation = 'source-atop'; c.fillStyle = b.man ? 'rgba(8,10,30,.4)' : 'rgba(17,15,20,.76)'; c.fillRect(-R, -R, 2 * R, 2 * R);

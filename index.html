@@ -199,8 +199,8 @@ h1 { font-size: clamp(32px, 4vw, 60px); line-height: 1.15; font-weight: 900; let
   <button id="restart-btn" onclick="startGame(); begin()">PLAY AGAIN</button>
 </div>
 
-<script src="board.js?v=1230"></script>
-<script src="body.js?v=1230"></script>
+<script src="board.js?v=1231"></script>
+<script src="body.js?v=1231"></script>
 <script>
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
@@ -2695,7 +2695,7 @@ function update(dt) {
       if (u.kamikazePhase) {
         const tgt = u.kamikazeTarget;
         const tx = tgt && tgt.hp > 0 ? tgt.x : (u.side === 0 ? W - 80 : 80);
-        const ty = tgt && tgt.hp > 0 ? tgt.y - 10 : UNIT_Y;
+        const ty = tgt && tgt.hp > 0 ? tgt.y - (tgt.def.isFlying ? 0 : 10) : UNIT_Y;      // (two that hunt each other meet, and do not climb for ever)
         const dx = tx - u.x, dy = ty - u.y;
         const dist = Math.hypot(dx, dy);
         const step = u.def.speed * TILE * 4 * dt; // crash at 4× speed
@@ -2823,7 +2823,7 @@ function update(dt) {
       u.deployed = true;
       ['ar','ar','riot','riot'].forEach((type, i) => {
         const p = spawnUnit(u.side, type); state.units.push(p);
-        Object.assign(p, { x: u.x + (i - 1.5) * 9, y: u.y + 4 + (i % 2) * 7, vx: (i - 1.5) * 20, vy: 10, chute: true });
+        Object.assign(p, { x: u.x + (i - 1.5) * 9, y: Math.min(UNIT_Y - 1, u.y + 4 + (i % 2) * 7), vx: (i - 1.5) * 20, vy: 10, chute: true });
       });
     }
 

@@ -162,15 +162,11 @@ function fitBoards() {
 }
 addEventListener('sgl:langchange', () => { boards.plates = {}; });      // the words on them
 const said = text => window.Sushi?.say?.(text) ?? text;
-// Words in the middle of x, y, never wider than max: smaller, or in two lines when there are two words
-function words(c, text, x, y, px, max, lines = 1) {
-  const all = said(text), cut = lines > 1 && /\s/.test(all) ? all.split(/\s+/) : [all];
-  const size = parts => { c.font = `800 ${px}px ${FONT}`; return Math.min(1, max / Math.max(...parts.map(part => c.measureText(part).width))); };
-  let rows = [all];
-  if (cut.length > 1 && size([all]) < 0.95) { let best = 0; for (let i = 1; i < cut.length; i++) { const two = [cut.slice(0, i).join(' '), cut.slice(i).join(' ')], fits = size(two); if (fits > best) { best = fits; rows = two; } } }
-  const at = Math.max(0.62, size(rows)) * px;
-  c.font = `800 ${at}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-  rows.forEach((part, i) => c.fillText(part, x, y + (i - (rows.length - 1) / 2) * at * 1.06, max * 1.04));
+// Words in the middle of x, y, never wider than max
+function words(c, text, x, y, px, max) {
+  const all = said(text), size = px => { c.font = `800 ${px}px ${FONT}`; };
+  size(px); size(px * Math.max(0.62, Math.min(1, max / c.measureText(all).width)));
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(all, x, y, max * 1.04);
 }
 const box = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); };      // an old iPad has no round corners
 // A cup, seen from the side: how full, from 0 to 1
