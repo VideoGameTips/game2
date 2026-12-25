@@ -36,9 +36,11 @@ const PRICE = {
   ahcp: [6, 1], thcp: [6, 1],
   droneswarm: [8, 1],
 };
-const priceOf = key => PRICE[key] || [1, 1];
+// Ten balls for every one that stands above: soldiers came out far too fast (also 25 December)
+const TIMES = 10;
+const priceOf = key => { const [balls, men] = PRICE[key] || [1, 1]; return [balls * TIMES, men]; };
 // The grade is what one of them is worth: from D to S
-const gradeOf = key => { const [balls, men] = priceOf(key), worth = balls / men; return worth >= 5 ? 'S' : worth >= 3 ? 'A' : worth >= 2 ? 'B' : worth >= 1 ? 'C' : 'D'; };
+const gradeOf = key => { const [balls, men] = priceOf(key), worth = balls / TIMES / men; return worth >= 5 ? 'S' : worth >= 3 ? 'A' : worth >= 2 ? 'B' : worth >= 1 ? 'C' : 'D'; };
 
 const BALL = 1.3, PIN = 0.55, FALL = 95, BOUNCE = 0.3;
 const START = 2, RACK = 10, SLOWEST = 10, FASTEST = 1.6, SPEEDS_UP = 240;       // seconds from ball to ball: at first, and after four minutes
@@ -60,8 +62,15 @@ const FLOORS = [
 ];
 FLOORS[0].pins[1][1] = FLOORS[0].pins[1][1].filter(x => x % 25);
 
-function newBoard(side) {
-  return { side, rack: START, next: SLOWEST, every: SLOWEST, aim: 50, touched: false, balls: [], cups: {}, shows: [], news: [] };
+function newBoard(side, cups = {}) {
+  return { side, rack: START, next: SLOWEST, every: SLOWEST, aim: 50, touched: false, balls: [], cups: { ...cups }, shows: [], news: [] };
+}
+// What is in the cups when a battle begins, the same for both sides. If they were empty, nobody would come out for four minutes: there are 54 of
+// them. So one is almost full, the next a little less, and so on down to an empty one, and from the first ball on it is one soldier for every ten.
+function firstCups() {
+  const keys = Object.values(FACTIONS).flat(), all = keys.length, cups = {};
+  for (let i = all; i--;) { const [key] = keys.splice(Math.floor(Math.random() * keys.length), 1); cups[key] = Math.floor((i + Math.random()) / all * priceOf(key)[0]); }
+  return cups;
 }
 // A ball of this side falls at x (0 to 100). byHand: somebody plays this side from now on, and has a few balls to begin with
 function dropBall(board, x, byHand = false) {
@@ -211,7 +220,7 @@ function plate(side) {
       c.fillStyle = shades(c, 0, y, 0, y + h, `hsl(${hue} 62% 48%)`, `hsl(${hue} 66% 30%)`);
       box(c, i * each * s + 1, y, each * s - 2, h, 4); c.fill();
       c.fillStyle = '#fff'; words(c, name, (i + 0.5) * each * s, y + h / 2, px * 0.92, each * s - 5);
-      // its box, with a cup for each of its soldiers. The lines on a cup: one for each ball it takes
+      // its box, with a cup for each of its soldiers. The lines on a cup: one for every ten balls
       const [bx, by] = boxAt(i), left = bx * s, top = by * s;
       box(c, left + 1.5, top, BOX.wide * s - 3, BOX.high * s, 1.3 * s);
       c.fillStyle = shades(c, 0, top, 0, top + BOX.high * s, `hsl(${hue} 58% 30%)`, `hsl(${hue} 60% 17%)`); c.fill();
@@ -224,7 +233,7 @@ function plate(side) {
         c.fillStyle = side ? shades(c, 0, cy, 0, cy + high, '#fff4f2', '#f3bdb6') : shades(c, 0, cy, 0, cy + high, '#f1f5ff', '#b6c6f3'); c.fill();
         c.strokeStyle = '#fff'; c.lineWidth = 1.2; c.stroke();
         c.strokeStyle = side ? 'rgba(110,30,30,.6)' : 'rgba(25,45,120,.6)'; c.beginPath();
-        for (let k = 1; k < need; k++) for (const [from, to] of [[0, 0.2], [0.8, 1]]) { const ly = cy + high * (1 - k / need); c.moveTo(cx + from * w, ly); c.lineTo(cx + to * w, ly); }
+        for (let k = TIMES; k < need; k += TIMES) for (const [from, to] of [[0, 0.2], [0.8, 1]]) { const ly = cy + high * (1 - k / need); c.moveTo(cx + from * w, ly); c.lineTo(cx + to * w, ly); }
         c.stroke();
         inCup(c, key, side, cx, cy, w, high);
       });
@@ -297,19 +306,21 @@ function drawBoards() {
       bctx.globalAlpha = board.rack >= 1 ? 1 : 0.35; ball(aim * s, 1.9 * s, 1.25); bctx.globalAlpha = 1;
       if (first) { bctx.fillStyle = '#ffd76a'; words(bctx, 'TAP HERE', (aim < 50 ? aim + 14 : aim - 14) * s, 4 * s, Math.max(14, 3.8 * s), 24 * s); }
     }
-    // the mouse is on a cup: who that is, and how many balls he takes
-    if (boards.over?.side === side) { const { box: f, slot } = boards.over, key = FACTIONS[FACTION[f]][slot], [cx, cy, cw] = cup(f, slot); label(UNIT_DEFS[key].name, priceOf(key)[0], cx + cw / 2, cy - 2.2 * s, Math.max(12, 3 * s)); }
+    // the mouse is on a cup: who that is, how many balls are in it, and how many he takes
+    if (boards.over?.side === side) { const { box: f, slot } = boards.over, key = FACTIONS[FACTION[f]][slot], [cx, cy, cw] = cup(f, slot); label(UNIT_DEFS[key].name, `${board.cups[key] || 0} / ${priceOf(key)[0]}`, cx + cw / 2, cy - 2.2 * s, Math.max(12, 3 * s)); }
     bctx.restore();
   }
 }
-// A name on a dark plate, and small balls behind it. It stays on the board.
+// A name on a dark plate, and behind it a ball and how many, if that is asked. It stays on the board.
 function label(name, balls, x, y, px) {
-  const { s } = boards, text = said(name), dot = px * 0.62;
+  const { s } = boards, text = said(name), dot = px * 0.38;
   bctx.font = `800 ${px}px ${FONT}`;
-  const wide = bctx.measureText(text).width, all = wide + (balls ? balls * dot + dot * 0.6 : 0) + px, left = Math.max(2, Math.min(100 * s - all - 2, x - all / 2));
+  const wide = bctx.measureText(text).width, all = wide + (balls ? bctx.measureText(balls).width + dot * 2 + px * 0.7 : 0) + px, left = Math.max(2, Math.min(100 * s - all - 2, x - all / 2));
   box(bctx, left, y - px * 0.8, all, px * 1.6, px * 0.5); bctx.fillStyle = 'rgba(8,12,36,.9)'; bctx.fill();
   bctx.fillStyle = '#ffd76a'; bctx.textAlign = 'left'; bctx.textBaseline = 'middle'; bctx.fillText(text, left + px / 2, y + px * 0.05);
-  for (let i = 0; i < balls; i++) { bctx.beginPath(); bctx.arc(left + px / 2 + wide + dot * (i + 1.1), y, dot * 0.4, 0, 7); bctx.fill(); }
+  if (!balls) return;
+  const at = left + px * 0.95 + wide + dot;
+  bctx.fillText(balls, at + dot + px * 0.25, y + px * 0.05); bctx.beginPath(); bctx.arc(at, y, dot, 0, 7); bctx.fill();
 }
 
 // ── Mouse, fingers and keys ───────────────────────────────────────────────────

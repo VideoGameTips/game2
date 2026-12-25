@@ -20,7 +20,7 @@ window.Sushi?.words({
   // The units
   'Riot Shield': '盾兵', 'Pistol': '手枪兵', 'Assault Rifle': '步枪兵', 'Shotgun': '霰弹枪', 'RPG': '火箭筒', 'Sniper': '狙击手', 'Flamethrower APC': '喷火车',
   'Fast Attack Vehicle': '快攻车', 'Tank': '坦克', 'Anti-Tank Gun': '反坦克炮', 'Artillery Truck': '火炮车', 'Gunship': '炮艇机', 'Anti-Aircraft': '防空炮',
-  'Soviet Bomber': '轰炸机', 'Zero Fighter': '零式飞机', 'Gatling': '加特林', 'Heavy Armour Tank': '重坦克', 'Aircraft Hangar': '飞机库', 'Tank Mech': '机甲',
+  'Soviet Bomber': '火箭车', 'Zero Fighter': '零式飞机', 'Gatling': '加特林', 'Heavy Armour Tank': '重坦克', 'Aircraft Hangar': '飞机库', 'Tank Mech': '机甲',
   'Energy Pistol': '能量手枪', 'Auto Rifle': '自动步枪', 'Energy Rifle': '能量步枪', 'Meteor MLRS': '流星火箭', 'Truck': '卡车', 'Recon Drone': '侦察机',
   'Mini Drone': '小无人机', 'Mobile Cover Truck': '掩护车', 'Javelin Team': '标枪导弹', 'Drone Swarm': '无人机群', 'Cluster Artillery': '集束炮',
   'Napalm Striker': '燃烧弹', 'APS Vehicle': '拦截车', 'Attack Helicopter': '攻击直升机', 'Supply Truck': '补给车', 'HMG Team': '重机枪', 'Mortar Team': '迫击炮',
