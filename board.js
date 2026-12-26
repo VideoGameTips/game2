@@ -73,19 +73,27 @@ const ALL = { name: 'BIG BATTLE', shape: NINE, boxes: FACTION.map((name, i) => (
 // A faction war: each side has one of these factions, and only its nine. Together they are all the units there are. The further to the right, the
 // stronger, and the last is the boss: how many balls a cup takes (LADDER) and how many points its lock (TOLL) hangs on its place alone. For each unit:
 // how many times as strong as usual, and whether it shoots at what flies as well.
-// Measured, faction against faction, until none was much better than another
+// Measured in thousands of whole battles: what a cup is worth to its side. All nine are worth about the same, so one who takes ten balls does ten times as much
 const LADDER = [1, 1, 2, 3, 4, 6, 8, 10, 15], TOLL = [0, 0, 0, 3, 4, 5, 7, 10, 15];
 const WAR = Object.entries({
-  Iron: [212, { pistol: [1.4], riot: [1.5], shotgun: [1.5], covertruck: [5.5], acar: [5], rpg: [2.3, true], ifv: [8], lightheli: [8], tank: [15] }],
-  Shadow: [265, { dmr: [1.3, true], netlauncher: [2.6], scoutbike: [5], sfor: [2.4], sniper: [1.9, true], fav: [5.5], transport: [2.4], sniperelite: [3.4, true], thcp: [4] }],
-  Volt: [184, { energypistol: [2], empt: [1.5], energyrifle: [1.7], shockwave: [7.8], recon: [4.6], adaptbot: [6.2], shieldproj: [11], railgun: [7.8], droneswarm: [3] }],
-  Fire: [14, { grenadier: [1.3], ceng: [2], overcharger: [2.2, true], ar: [1.7], clusterarty: [5.8], gatling: [3.6], flamethrower: [7.6], zero: [2.8], napalm: [4.2] }],
-  Sky: [198, { autorifle: [2.3], medic: [1], aa: [2.1, true], truck: [2.8], flak: [0.55, true], supt: [3.8], javelin: [2.8], fighter: [2.5], ahcp: [2.3] }],
-  Thunder: [44, { hmg: [3.6], fortifier: [1.8], mort: [1], atgun: [3.2], aps: [3.8], spg: [3.1], gunship: [2.8], artillery: [1.3], soviet: [2.1] }],
+  Iron: [212, { pistol: [4.2], riot: [4.5], shotgun: [8], covertruck: [10], acar: [12], rpg: [1.44, true], ifv: [16], lightheli: [9.7], tank: [24.5] }],
+  Shadow: [265, { dmr: [4.9], netlauncher: [4.9], scoutbike: [8.7], sfor: [6.1], sniper: [1.17, true], fav: [14], transport: [3.8], sniperelite: [2.4, true], thcp: [14] }],
+  Volt: [184, { energypistol: [3.1], empt: [3.6], energyrifle: [3.9], shockwave: [9.9], recon: [3.8], adaptbot: [12.5], shieldproj: [9.5], railgun: [4.1], droneswarm: [5.6] }],
+  Fire: [14, { grenadier: [2.2], ceng: [1.85], overcharger: [4, true], ar: [3.2], clusterarty: [2.9], gatling: [2.9, true], flamethrower: [7.5], zero: [4.7], napalm: [10.5] }],
+  Sky: [198, { autorifle: [3.5], medic: [1.54], aa: [0.95, true], truck: [1.8], flak: [0.84, true], supt: [9.6], javelin: [4.3], fighter: [8.3], ahcp: [2.7] }],
+  Thunder: [44, { hmg: [4, true], fortifier: [2.1], mort: [0.5], atgun: [2.8], aps: [7.3], spg: [4.6], gunship: [5.6], artillery: [1.95], soviet: [10.5] }],
 }).map(([name, [hue, units]]) => {
   const keys = Object.keys(units);
   return { name, shape: ONE, boxes: [{ name, hue, keys }], price: Object.fromEntries(keys.map((key, i) => [key, LADDER[i]])), locks: Object.fromEntries(keys.map((key, i) => [key, TOLL[i]]).filter(([, points]) => points)), how: units, boss: keys[8] };
 });
+
+// Some beat some others although both are as strong, because of what they are: planes beat who hardly shoots at planes. A long battle makes a sure win of
+// that, so it is made up for. Who against whom, and how many times as strong he is then; the other one is as much weaker. Measured like the rest
+const EDGE = {
+  'Thunder Sky': 1.13, 'Sky Shadow': 1.1, 'Iron Fire': 1.08, 'Shadow Iron': 1.07, 'Shadow Thunder': 1.07, 'Fire Thunder': 1.06, 'Thunder Iron': 1.06,
+  'Iron Sky': 1.05, 'Sky Fire': 1.03, 'Shadow Volt': 1.03, 'Volt Thunder': 1.03, 'Sky Volt': 1.02,
+};
+const edgeOf = ([left, right], side) => { const [me, foe] = side ? [right.name, left.name] : [left.name, right.name]; return EDGE[`${me} ${foe}`] || 1 / (EDGE[`${foe} ${me}`] || 1); };
 
 const locked = (board, key) => key in board.deck.locks && !board.open[key];
 const allLocked = board => Object.keys(board.deck.locks).filter(key => !board.open[key]);
