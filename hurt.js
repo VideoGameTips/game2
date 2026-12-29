@@ -4,26 +4,26 @@
 // All this is only the picture. The battle calls seeHit() when somebody loses health, and knows nothing else of it. Nothing here throws dice (Math.random)
 // or changes a number of the battle: it goes exactly the same way with this file and without it.
 //
-//   state.hits   the numbers in the air: x, y where on the picture · sum how much · born, last when the first and the last hit came · jolt what part of it came with the last one
+//   state.hits   the numbers in the air: x, y where on the picture · sum how much, and how much of it by lucky hits (luck) · born, last when the first and the last hit came · jolt what part of it came with the last one
 
 const ADDS = 0.45, SEEN = 1.1;      // seconds in which more hits on the same spot are added to a number · and after which it is gone
-const HEAT = [[0, '#ffffff', '#c9d6ee'], [150, '#fff6b8', '#ffc62e'], [800, '#ffe09a', '#ff8519'], [3000, '#ffc0a6', '#ff3326']];      // from how much on it has which colours, above and below
+const HEAT = [[0, '#ffffff', '#c9d6ee'], [150, '#fff6b8', '#ffc62e'], [800, '#ffe09a', '#ff8519'], [3000, '#ffc0a6', '#ff3326'], [Infinity, '#ffe0ff', '#c840ff']];      // from how much on it has which colours, above and below. The last ones are for lucky hits
 const joltOf = h => h.jolt * Math.exp((h.last - state.time) * 13);
 // How big a number is written, and how long it is then
 const tallOf = sum => (8 + 3.7 * Math.log10(Math.max(10, sum))) * Math.max(1, Math.min(1.35, view.w / 950)) * view.name / 14;
 const longOf = sum => tallOf(sum) * 0.62 * String(Math.round(sum)).length;
 
 // Somebody, or a base, has lost so much. A crowd that is hit in the same place gets one number for all, or nobody could read any of them
-function seeHit(who, dmg) {
+function seeHit(who, dmg, lucky) {
   if (!(dmg > 0)) return;      // (just at the edge of a blast)
   const { hits, time } = state, open = h => time - h.born < ADDS;
   if (!who.hit || !open(who.hit)) {
     const [x, y] = spotOf(who);
     who.hit = hits.find(h => open(h) && h.side === who.side && h.wall === !who.def && Math.abs(h.x - x) < (longOf(h.sum) + longOf(dmg)) * 0.7 && Math.abs(h.y - y) < tallOf(h.sum) + tallOf(dmg));
-    if (!who.hit) (state.hits = hits.filter(h => time - h.born < SEEN)).push(who.hit = { side: who.side, wall: !who.def, x, y, sum: 0, jolt: 0, born: time, last: time });
+    if (!who.hit) (state.hits = hits.filter(h => time - h.born < SEEN)).push(who.hit = { side: who.side, wall: !who.def, x, y, sum: 0, luck: 0, jolt: 0, born: time, last: time });
   }
   const h = who.hit;
-  h.sum += dmg; h.jolt = Math.min(1, joltOf(h) + dmg / h.sum); h.last = time;
+  h.sum += dmg; if (lucky) h.luck += dmg; h.jolt = Math.min(1, joltOf(h) + dmg / h.sum); h.last = time;
 }
 // Out of his middle: above his head are the names
 function spotOf(who) {
@@ -32,13 +32,13 @@ function spotOf(who) {
   return [x, y - tall * 0.5];
 }
 
-// The ten digits in one of the colours, painted once, and how wide each is
-const DIGIT = 60, digits = [];
+// The ten digits and a ! in one of the colours, painted once, and how wide each is
+const DIGIT = 60, SIGNS_OF = '0123456789!', digits = [];
 const digitsOf = heat => digits[heat] ??= (() => {
-  const el = document.createElement('canvas'), c = el.getContext('2d'), [, light, deep] = HEAT[heat], rim = DIGIT * 0.12, foot = rim + DIGIT * 0.76, font = `900 ${DIGIT}px ${FONT}`, all = [...'0123456789'];
+  const el = document.createElement('canvas'), c = el.getContext('2d'), [, light, deep] = HEAT[heat], rim = DIGIT * 0.12, foot = rim + DIGIT * 0.76, font = `900 ${DIGIT}px ${FONT}`, all = [...SIGNS_OF];
   c.font = font;
   const wide = all.map(d => c.measureText(d).width), cell = Math.ceil(Math.max(...wide) + 2 * rim);
-  el.width = cell * 10; el.height = Math.ceil(foot + rim);
+  el.width = cell * all.length; el.height = Math.ceil(foot + rim);
   c.font = font; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 2 * rim; c.strokeStyle = '#1a0a24'; c.fillStyle = shades(c, 0, rim, 0, foot, light, deep);
   for (const paint of ['strokeText', 'fillText']) all.forEach((d, i) => c[paint](d, cell * (i + 0.5), foot));
   return { el, wide, cell, high: el.height, foot };
@@ -48,8 +48,8 @@ function drawHits() {
   for (const h of state.hits) {
     const age = state.time - h.born, gone = Math.max(0, age - ADDS) / (SEEN - ADDS);
     if (gone >= 1 || h.sum < 0.5) continue;
-    const text = String(Math.round(h.sum)), { el, wide, cell, high, foot } = digitsOf(HEAT.filter(([from]) => h.sum >= from).length - 1);
-    const tall = tallOf(h.sum), s = tall * (1 + 0.55 * joltOf(h)) / DIGIT, long = [...text].reduce((all, d) => all + wide[d], 0) * s;
+    const lucky = h.luck > h.sum / 2, text = [...String(Math.round(h.sum)) + (lucky ? '!' : '')].map(sign => SIGNS_OF.indexOf(sign)), { el, wide, cell, high, foot } = digitsOf(lucky ? HEAT.length - 1 : HEAT.filter(([from]) => h.sum >= from).length - 1);
+    const tall = tallOf(h.sum) * (lucky ? 1.25 : 1), s = tall * (1 + 0.55 * joltOf(h)) / DIGIT, long = text.reduce((all, d) => all + wide[d], 0) * s;
     let x = Math.max(4 * z, Math.min(W - 4 * z - long, h.x - long / 2));
     const y = h.y - (0.3 * Math.min(1, age / ADDS) + 1.7 * (1 - (1 - gone) ** 3)) * tall - (foot - DIGIT * 0.4) * s;
     ctx.globalAlpha = Math.min(1, (1 - gone) * 2);

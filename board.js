@@ -54,7 +54,7 @@ const FIRST = [['SPLIT', 0, 28], ['SPAWN', 28, 72], ['DEV', 72, 100]], LAST = FI
 // What a section is. When there is nothing left to open, DEV is one more SPAWN, and in a faction war it fills the bar of the power as well
 const sectionOf = (board, slot) => FIRST[slot][0] !== 'DEV' || allLocked(board).length ? FIRST[slot][0] : board.deck.power ? 'POWER' : 'SPAWN';
 // How many balls the bar takes. Where every bar is a level that stays, the next one is longer
-const barOf = ({ deck: { power }, level }) => BAR * (power.passive ? level + 1 : 1), charged = board => board.power >= barOf(board);
+const barOf = ({ deck: { power }, level }) => (power.bar || BAR) * (power.passive ? level + 1 : 1), charged = board => board.power >= barOf(board);
 // A row of pins: how deep it is, how thick and how far apart they are and where the first one stands; how far they go to each side, and in how many
 // seconds there and back. Bumpers throw a ball right across the board
 const pinRow = (y, size, from, apart, to, sway = 0, secs = 1) => ({ y, size, sway, secs, pins: Array.from({ length: Math.ceil((to - from) / apart - 1e-6) }, (_, i) => from + i * apart) });
@@ -78,22 +78,22 @@ const ALL = { name: 'BIG BATTLE', shape: NINE, boxes: FACTION.map((name, i) => (
 // how many times as strong as usual, and whether it shoots at what flies as well.
 // Measured in thousands of whole battles: what a cup is worth to its side. All nine are worth about the same, so one who takes ten balls does ten times as much
 const LADDER = [1, 1, 2, 3, 4, 6, 8, 10, 15], TOLL = [0, 0, 0, 3, 4, 5, 7, 10, 15];
-// The power of each faction, and what it does, as it is told to whoever picks one. It is for one's own side only. How it works: power.js. passive: nothing to tap, it comes by itself and stays
+// The power of each faction, and what it does, as it is told to whoever picks one. It is for one's own side only, and a little of it stays every time (gains). How it works: power.js. bar: it takes so many balls, if not as many as the others. passive: nothing to tap, it comes by itself and stays
 const BAR = 50, POWERS = {
-  Iron: { name: 'ARMOR', does: 'For 12 seconds nothing can hurt your units.' },
-  Shadow: { name: 'AIRDROP', does: 'A plane flies over, and 10 special forces come down on parachutes.' },
-  Volt: { name: 'RECHARGE', does: 'All your units get their full health back. Always: 15% more health.', health: 1.15 },
-  Fire: { name: 'RAGE', does: 'For 12 seconds your units hit three times as hard.' },
-  Sky: { name: 'RESUPPLY', does: '15 seconds of double fire, and 4 soldiers jump out of every truck.' },
+  Iron: { name: 'BOOST', bar: 75, does: 'Every unit turns into the next, stronger one.', gains: 'Each time: 2% more health, for good.' },
+  Shadow: { name: 'AIRDROP', does: 'A plane flies over, and 10 special forces come down on parachutes.', gains: 'Each time: 1% more critical hits, for good.' },
+  Volt: { name: 'TURBO', does: 'For 10 seconds your units walk and shoot four times as fast.', gains: 'Each time: 2% faster, for good.' },
+  Fire: { name: 'RAGE', does: 'For 12 seconds your units hit three times as hard.', gains: 'Each time: 1% harder, for good.' },
+  Sky: { name: 'RESUPPLY', does: '15 seconds of double fire, and 4 soldiers jump out of every truck.', gains: 'Each time: units heal a bit faster, for good.' },
   Thunder: { name: 'UPGRADE', does: 'Nothing to tap: every full bar makes your units hit 5% harder and live 5% longer, for good.', passive: true },
 };
 const WAR = Object.entries({
-  Iron: [212, { pistol: [4.07], riot: [4.36], shotgun: [7.72], covertruck: [9.71], acar: [11.6], rpg: [1.4, true], ifv: [15.4], lightheli: [9.44], tank: [23.7] }],
-  Shadow: [265, { dmr: [4.98], netlauncher: [4.98], scoutbike: [8.87], sfor: [6.23], sniper: [1.19, true], fav: [14.3], transport: [3.88], sniperelite: [2.46, true], thcp: [14.3] }],
-  Volt: [184, { energypistol: [2.95], empt: [3.42], energyrifle: [3.68], shockwave: [9.35], recon: [3.58], adaptbot: [11.7], shieldproj: [8.99], railgun: [3.9], droneswarm: [5.3] }],
-  Fire: [14, { grenadier: [2.32], ceng: [1.96], overcharger: [4.24, true], ar: [3.37], clusterarty: [3.08], gatling: [3.08, true], flamethrower: [7.94], zero: [4.98], napalm: [11.1] }],
-  Sky: [198, { autorifle: [3.71], medic: [1.44], aa: [1, true], truck: [1.88], flak: [0.885, true], supt: [10.2], javelin: [4.53], fighter: [8.75], ahcp: [2.85] }],
-  Thunder: [44, { hmg: [3.98, true], fortifier: [2.1], mort: [0.499], atgun: [2.79], aps: [7.29], spg: [4.6], gunship: [5.58], artillery: [1.94], soviet: [10.5] }],
+  Iron: [212, { pistol: [4.25], riot: [4.55], shotgun: [8.06], covertruck: [10.1], acar: [12.1], rpg: [1.46, true], ifv: [16.1], lightheli: [9.86], tank: [24.8] }],
+  Shadow: [265, { dmr: [4.93], netlauncher: [4.93], scoutbike: [8.78], sfor: [6.17], sniper: [1.18, true], fav: [14.2], transport: [3.84], sniperelite: [2.44, true], thcp: [14.2] }],
+  Volt: [184, { energypistol: [2.75], empt: [3.19], energyrifle: [3.43], shockwave: [8.71], recon: [3.34], adaptbot: [10.9], shieldproj: [8.38], railgun: [3.64], droneswarm: [4.94] }],
+  Fire: [14, { grenadier: [2.32], ceng: [1.96], overcharger: [4.25, true], ar: [3.38], clusterarty: [3.08], gatling: [3.08, true], flamethrower: [7.95], zero: [4.99], napalm: [11.1] }],
+  Sky: [198, { autorifle: [3.67], medic: [1.42], aa: [0.989, true], truck: [1.86], flak: [0.875, true], supt: [10.1], javelin: [4.48], fighter: [8.66], ahcp: [2.82] }],
+  Thunder: [44, { hmg: [4.17, true], fortifier: [2.2], mort: [0.523], atgun: [2.92], aps: [7.63], spg: [4.82], gunship: [5.84], artillery: [2.03], soviet: [11] }],
 }).map(([name, [hue, units]]) => {
   const keys = Object.keys(units);
   return { name, shape: ONE, boxes: [{ name, hue, keys }], price: Object.fromEntries(keys.map((key, i) => [key, LADDER[i]])), locks: Object.fromEntries(keys.map((key, i) => [key, TOLL[i]]).filter(([, points]) => points)), how: units, boss: keys[8], power: POWERS[name] };
@@ -102,8 +102,8 @@ const WAR = Object.entries({
 // Some beat some others although both are as strong, because of what they are: planes beat who hardly shoots at planes. A long battle makes a sure win of
 // that, so it is made up for. Who against whom, and how many times as strong he is then; the other one is as much weaker. Measured like the rest
 const EDGE = {
-  'Iron Sky': 1.095, 'Fire Thunder': 1.09, 'Thunder Sky': 1.087, 'Shadow Thunder': 1.086, 'Sky Volt': 1.068, 'Thunder Iron': 1.064, 'Shadow Iron': 1.051,
-  'Volt Fire': 1.05, 'Sky Fire': 1.04, 'Iron Fire': 1.036, 'Sky Shadow': 1.036, 'Shadow Fire': 1.03, 'Volt Shadow': 1.024, 'Volt Thunder': 1.017,
+  'Iron Sky': 1.093, 'Shadow Thunder': 1.092, 'Thunder Sky': 1.091, 'Fire Thunder': 1.09, 'Sky Volt': 1.072, 'Thunder Iron': 1.065, 'Shadow Iron': 1.054,
+  'Volt Fire': 1.047, 'Sky Fire': 1.042, 'Iron Fire': 1.041, 'Sky Shadow': 1.033, 'Volt Shadow': 1.031, 'Shadow Fire': 1.026, 'Volt Thunder': 1.016,
 };
 const edgeOf = ([left, right], side) => { const [me, foe] = side ? [right.name, left.name] : [left.name, right.name]; return EDGE[`${me} ${foe}`] || 1 / (EDGE[`${foe} ${me}`] || 1); };
 
@@ -131,7 +131,7 @@ function openLock(board, key) {
   const { boxes, locks } = board.deck, box = boxes.findIndex(({ keys }) => keys.includes(key));
   if (!locked(board, key) || board.dev < locks[key]) return false;
   board.dev -= locks[key]; board.open[key] = true; board.wants = null; board.waits = 0;
-  if (!allLocked(board).length) { board.power = Math.min(BAR, BAR / 2 + board.dev); board.dev = 0; }      // the first bar is half full already, and the points that are left go in as well
+  if (!allLocked(board).length) { if (board.deck.power) board.power = Math.min(barOf(board), barOf(board) / 2 + board.dev); board.dev = 0; }      // the first bar is half full already, and the points that are left go in as well
   board.news.push({ box, slot: boxes[box].keys.indexOf(key), key, opened: true, left: 1.6 });
   return true;
 }

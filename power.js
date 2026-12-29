@@ -1,24 +1,36 @@
 // THE POWERS of the factions in a faction war. What each is called and what it promises: POWERS in board.js, where its bar fills up as well.
-// Every power is for one's own side only: it makes the own units stronger, and never touches the others.
-// Here is what they do (LOOSE and movePowers), how that looks (drawPowersBehind, drawPowersBefore), and the button with the bar over the battle.
+// Every power is for one's own side only: it makes the own units stronger, and never touches the others. And every time it is used, the whole army keeps
+// something of it for good, also those who are still to come.
+// Here is what they do (LOOSE, GAINS and movePowers), how that looks (drawPowersBehind, drawPowersBefore), and the button with the bar over the battle.
 //
-//   state.powers  for each side: seconds that are left in which it fires twice as fast (ammo), nothing hurts it (armor), it hits harder (rage), and how much healthier it is (health)
+//   state.powers  for each side. Seconds that are left in which it fires twice as fast (ammo), hits harder (rage), does everything faster (turbo). And what it
+//                 has gained for good: how much healthier it is (health), how much harder it hits (harder), how much quicker it is (quick), how many of its hits
+//                 are lucky ones (lucky), how much of their health they get back in a second (heals)
 //   state.fx      what is on its way: planes, crates, signs over somebody. t: how old it is, below 0 it is still to come
 
-const LASTS = { ammo: 15, armor: 12, rage: 12 }, HARDER = 3, UPGRADE = 1.05;      // seconds · how hard one hits in a rage · how much stronger with each level
+const LASTS = { ammo: 15, rage: 12, turbo: 10 }, HARDER = 3, FASTER = 4, LUCKY = 3, UPGRADE = 1.05;      // seconds · how many times as hard one hits in a rage, how fast one is in a turbo, how hard a lucky hit is · how much stronger with each level
 const TRUCKS = ['truck', 'supt'], CREW = ['autorifle', 'medic', 'autorifle', 'autorifle'], JUMPERS = 10;
-const newPower = () => ({ ammo: 0, armor: 0, rage: 0, health: 1 });
+const newPower = () => ({ ammo: 0, rage: 0, turbo: 0, health: 1, harder: 1, quick: 1, lucky: 0, heals: 0 });
 const army = side => state.units.filter(u => u.side === side && u.hp > 0 && !u.def.isTower);
 const mark = (side, kind) => { for (const u of army(side)) state.fx.push({ kind, u, t: -Math.random() * 0.3 }); };
 
 const LOOSE = {
-  Iron(side, own) { own.armor = LASTS.armor; mark(side, 'shield'); },
+  // Everybody turns into the one from the next cup of the board, and is as well or as hurt as he was. Who comes from the last cup already stays what he is
+  Iron(side) {
+    const { how, boxes: [{ keys }] } = decks[side];
+    for (const u of army(side)) {
+      const type = keys[keys.indexOf(u.type) + 1]; if (!type) continue;
+      const next = bred(side, type, ...how[type]), falls = u.def.isFlying && !next.def.isFlying, { id, x, y, vx, vy, facing, ox, sway, lane } = u, share = u.hp / u.maxHp;
+      Object.assign(u, next, { id, x, vx, facing, ox, sway, turned: state.time, hp: next.hp * share }, next.def.isFlying ? { y: Math.min(y, UNIT_Y - 4) } : falls ? { y, chute: true } : { y, vy }, next.lane !== BEHIND && lane !== BEHIND && { lane });
+    }
+    mark(side, 'turn');
+  },
   // A plane, and out of it they jump, one after the other, behind the first of their own
   Shadow(side) {
     const ahead = side ? -1 : 1, far = army(side).map(u => (side ? W - u.x : u.x)).sort((a, b) => b - a), first = Math.max(250, Math.min(600, far[Math.floor(far.length / 5)] || 0));
     state.fx.push({ kind: 'plane', side, x: side ? W + 80 : -80, y: 92, t: 0, jumps: Array.from({ length: JUMPERS }, (_, i) => (side ? W : 0) + ahead * (first - 170 + i * 18)) });
   },
-  Volt(side) { for (const u of army(side)) u.hp = u.maxHp; mark(side, 'plus'); },
+  Volt(side, own) { own.turbo = LASTS.turbo; mark(side, 'zap'); },
   Fire(side, own) { own.rage = LASTS.rage; mark(side, 'burst'); },
   // Ammunition from the sky, and out of every truck jump four more. No truck out there: one comes from the base
   Sky(side, own) {
@@ -37,26 +49,44 @@ const LOOSE = {
     mark(side, 'up');
   },
 };
+// What stays of it for good, every time it is used: only a little. Each answers with the words that say how much that is by now
+const GAIN = 1.02, percent = times => Math.round((times - 1) * 100);
+const GAINS = {
+  Iron(own, side) { own.health *= GAIN; for (const u of army(side)) { u.hp *= GAIN; u.maxHp *= GAIN; } return `+${percent(own.health)}% HEALTH`; },
+  Shadow(own) { own.lucky += 0.01; return `+${Math.round(own.lucky * 100)}% CRITS`; },
+  Volt(own) { own.quick *= GAIN; return `+${percent(own.quick)}% SPEED`; },
+  Fire(own) { own.harder *= 1.01; return `+${percent(own.harder)}% DAMAGE`; },
+  Sky(own) { own.heals += 0.003; return `HEALS ${(own.heals * 100).toFixed(1)}% A SECOND`; },
+  Thunder(own, side) { return `+${percent(UPGRADE ** state.boards[side].level)}% DAMAGE AND HEALTH`; },
+};
+// How hard this side hits just now, and whether this is one of its lucky hits
+const harderOf = side => { const { harder, rage } = state.powers[side]; return rage ? harder * HARDER : harder; };
+const luckyOf = side => state.powers[side].lucky > 0 && Math.random() < state.powers[side].lucky;
+// How often somebody has his turn in one step of the battle: once, as long as his side is no quicker than usual
+function turnsOf(u) {
+  const { quick, turbo } = state.powers[u.side];
+  if (u.def.isTower || quick === 1 && !turbo) return u.turns = 1;
+  u.owed = (u.owed ?? u.sway % 1) + (turbo ? quick * FASTER : quick); u.turns = Math.floor(u.owed); u.owed -= u.turns;
+  return u.turns;
+}
 
 // Its bar is full, and off it goes. byHand: somebody tapped it
 function firePower(side, byHand = false) {
-  const board = state.boards[side], { power, name } = board.deck;
+  const board = state.boards[side], { power, name } = board.deck, own = state.powers[side];
   if (!power || !charged(board) || byHand && power.passive) return false;
   board.power = board.full = 0; board.level++; board.fired ||= byHand;
-  LOOSE[name](side, state.powers[side]);
-  tell(power.name, side);
+  LOOSE[name](side, own);
+  tell(power.name, side, GAINS[name](own, side));
   return true;
 }
-// Nobody plays this side: is it a good moment? There must be a crowd to help, and to heal, one that was hit
-const goodMoment = (side, name) => name === 'Shadow' || army(side).filter(u => name !== 'Volt' || u.hp < u.maxHp * 0.6).length >= (name === 'Volt' ? 5 : 8);
+// Nobody plays this side: is it a good moment? There must be a crowd to help
+const goodMoment = (side, name) => name === 'Shadow' || army(side).length >= 8;
 
 function movePowers(dt) {
   state.boards.forEach((board, side) => {
     const { power, name } = board.deck, own = state.powers[side];
     for (const what in LASTS) own[what] = Math.max(0, own[what] - dt);
-    if (!power) return;
-    if (power.health && own.health === 1 && !allLocked(board).length) { own.health = power.health; for (const u of army(side)) { u.hp *= own.health; u.maxHp *= own.health; } }
-    if (!charged(board)) return;
+    if (!power || !charged(board)) return;
     // The computer does not wait for ever. The same for somebody who plays, but has never tapped it: after a while he sees how it goes
     board.full += dt;
     if (power.passive || (board.touched ? !board.fired && board.full > 12 : board.full > 15 || board.full > 1.5 && goodMoment(side, name))) firePower(side);
@@ -100,10 +130,11 @@ function flame(x, y, tall, seed, a) {
 // Where somebody stands on the screen: his middle, his feet, how big he is
 const placeOf = u => { const s = sizeOf(u.def) * UNIT_SCALE; return { x: u.x + u.ox, y: footOf(u) + row(u.lane), s, tall: u.def.h * s }; };
 
-// Behind the units: who is in a rage burns, and it does not hurt him. The shadow of the plane
+// Behind the units: who is in a rage burns, and it does not hurt him; who is in a turbo leaves light behind him. The shadow of the plane
 function drawPowersBehind() {
   const glow = cloud('rgba(255,120,20,.75)', 'rgba(255,70,0,.28)', 'rgba(255,50,0,0)');
-  state.powers.forEach(({ rage }, side) => {
+  state.powers.forEach(({ rage, turbo }, side) => {
+    if (turbo) for (const u of army(side)) streaks(u, fades(turbo, 0.6));
     if (rage) for (const u of army(side)) {
       const { x, y, s, tall } = placeOf(u), a = fades(rage, 0.6) * fades(LASTS.rage - rage + 0.01, 0.3), wide = onWheels(u) ? 24 * s : 12 * s;
       ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.4); blob(glow, 0, 0, wide * 1.9, a * 0.8); ctx.restore();
@@ -115,12 +146,12 @@ function drawPowersBehind() {
 // In front of them: what they have got, and what is still coming
 function drawPowersBefore() {
   const z = view.size * 0.62;
-  state.powers.forEach(({ ammo, armor, rage }, side) => {
-    if (!ammo && !armor && !rage) return;
-    for (const u of army(side)) {
+  state.powers.forEach(({ ammo, rage, turbo, heals }, side) => {
+    if (ammo || rage || turbo || heals) for (const u of army(side)) {
       const { x, y, s, tall } = placeOf(u);
       if (ammo) { const bob = Math.sin(state.time * 6 + u.sway) * 1.2; ctx.globalAlpha = fades(ammo, 0.6); for (let i = -1; i < 2; i++) cartridge(ctx, x + i * 3.1 * z, y - tall - 3.5 * z - bob, z * 0.62); ctx.globalAlpha = 1; }
-      if (armor) plating(x, y, s, u, fades(armor, 0.6) * fades(LASTS.armor - armor + 0.01, 0.2));
+      if (turbo) sparks(x, y - tall * 0.45, 17 * s, u.sway, fades(turbo, 0.6));
+      if (heals && u.hp < u.maxHp) { const t = (state.time * 0.7 + u.sway) % 1; plus(x + Math.sin(u.sway * 5) * 8 * s, y - tall * 0.5 - t * 22 * s, 4.4 * s, Math.sin(t * Math.PI)); }
       if (rage) flame(x, y - tall - 0.5 * z, 11 * z, u.sway, fades(rage, 0.6));
     }
   });
@@ -128,35 +159,44 @@ function drawPowersBefore() {
     if (f.kind === 'crate') drawCrate(f, z);
     else if (f.kind === 'plane') drawPlane(f, z);
     else if (f.kind === 'up') chevrons(f);
-    else if (f.kind === 'plus') plusses(f);
-    else if (f.kind === 'shield') { const { x, y, s, tall } = placeOf(f.u), k = Math.min(1, f.t * 5); ctx.globalAlpha = Math.max(0, 1 - f.t / 0.9); shieldSign(ctx, x, y - tall * 0.55, s * (1.7 - k * 0.6)); ctx.globalAlpha = 1; }
+    else if (f.kind === 'turn') turning(f);
+    else if (f.kind === 'zap') { const { x, y, s, tall } = placeOf(f.u); blob(cloud(...SPARK), x, y - tall * 0.45, (14 + f.t * 70) * s, 0.9 - f.t / 0.45); }
     else if (f.kind === 'burst') { const { x, y, s, tall } = placeOf(f.u); blob(cloud(...FIREBALL), x, y - tall * 0.4, (12 + f.t * 60) * s, 0.9 - f.t / 0.5); }
   }
 }
 
-// A plate of steel before somebody, and a light that runs over it
-function plating(x, y, s, u, a) {
-  const wheels = onWheels(u), out = (wheels ? 36 : u.def.isFlying ? 34 : 17) * s, mid = y - u.def.h * s * (u.def.isFlying ? 0.55 : 0.42), r = (wheels ? 21 : 18) * s, shine = (state.time * 0.9 + u.sway) % 1.6 - 0.3;
-  ctx.save(); ctx.globalAlpha = a; ctx.translate(x + u.facing * (out - r), mid); ctx.scale(u.facing, 1); ctx.lineCap = 'round';
-  for (const [color, wide] of [['#1b2a44', 6.4], ['#7f9fd0', 4.4], ['#cfe0fb', 1.5]]) { ctx.strokeStyle = color; ctx.lineWidth = wide * s; ctx.beginPath(); ctx.arc(wide < 2 ? 1.2 * s : 0, 0, r, -0.95, 0.95); ctx.stroke(); }
-  if (shine > 0 && shine < 1) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3.6 * s; ctx.beginPath(); ctx.arc(0, 0, r, -0.95 + shine * 1.6, -0.95 + shine * 1.6 + 0.3); ctx.stroke(); }
-  ctx.restore();
+// He turns into somebody better: a flash, a ring that runs away over the ground, and stars
+function turning({ u, t }) {
+  const { x, y, s, tall } = placeOf(u), k = Math.min(1.5, tall / s / 30), r = s * k;
+  blob(cloud('#ffffff', '#fff0a8', '#ffc02e', 'rgba(255,160,20,0)'), x, y - tall * 0.45, (16 + t * 80) * r, 1 - t / 0.5);
+  if (t < 0.6) { ctx.globalAlpha = 1 - t / 0.6; ctx.strokeStyle = '#ffe07a'; ctx.lineWidth = 3 * s * (1 - t); ctx.beginPath(); ctx.ellipse(x, y, (12 + t * 90) * r, (3 + t * 22) * r, 0, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.globalAlpha = Math.max(0, Math.min(1, (0.9 - t) * 2.5)); ctx.fillStyle = '#fff3b8';
+  for (let i = 0; i < 6; i++) { const a = i * 1.05 + u.sway, far = (14 + t * 46) * r; star(x + Math.cos(a) * far, y - tall * 0.5 + Math.sin(a) * far * 0.8 + t * t * 26 * r, (4.6 - t * 3) * r); }
+  ctx.globalAlpha = 1;
 }
-// The sign of a shield, 28 high around x, y
-function shieldSign(c, x, y, k) {
-  c.save(); c.translate(x, y); c.scale(k, k);
-  piece(c, '#1b2a44', 'M0 -16Q7 -12 13 -12L13 0Q12 10 0 16Q-12 10 -13 0L-13 -12Q-7 -12 0 -16Z'); piece(c, '#5f86c4', 'M0 -13Q6 -9.6 10.6 -9.6L10.6 0Q9.6 8 0 13Z'); piece(c, '#9dbdf0', 'M0 -13Q-6 -9.6 -10.6 -9.6L-10.6 0Q-9.6 8 0 13Z'); piece(c, 'rgba(255,255,255,.55)', 'M-8.6 -7.8Q-4 -8.4 -1.6 -10L-1.6 -5Q-5 -3.4 -8.6 -3.2Z');
-  c.restore();
-}
-// Full health again: green crosses go up, and a light runs through him
-function plusses({ u, t }) {
-  const { x, y, s, tall } = placeOf(u), a = Math.max(0, Math.min(1, t * 8, (1.2 - t) * 2.2));
-  blob(cloud('rgba(200,255,220,.95)', 'rgba(70,230,140,.5)', 'rgba(40,200,110,0)'), x, y - tall * 0.45, 24 * s * (0.6 + t), a * (1 - t / 1.2));
-  for (const [dx, late, k] of [[-9, 0, 1], [8, 0.16, 0.8], [0, 0.3, 1.15]]) {
-    const w = t - late; if (w < 0) continue;
-    const px = x + dx * s, py = y - tall * 0.3 - w * 34 * s, r = 6.4 * k * s; ctx.globalAlpha = a;
-    for (const [color, grow] of [['#0d5b33', 1.4 * s], ['#6dff9f', 0]]) { ctx.fillStyle = color; ctx.fillRect(px - r / 3 - grow, py - r - grow, r / 1.5 + 2 * grow, 2 * r + 2 * grow); ctx.fillRect(px - r - grow, py - r / 3 - grow, 2 * r + 2 * grow, r / 1.5 + 2 * grow); }
+// Right after that he grows from small to big, a little too big, and back
+const grownOf = ({ turned }) => { const t = (state.time - turned) / 0.45 - 1; return t < 0 ? 1 + 0.75 * (2.7 * t ** 3 + 1.7 * t ** 2) : 1; };
+function star(x, y, r) { ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, k = i % 2 ? r * 0.36 : r; ctx.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); } ctx.fill(); }
+// Who is in a turbo: light that stays behind him, and lightning round him
+function streaks(u, a) {
+  const { x, y, s, tall } = placeOf(u), long = (onWheels(u) || u.def.isFlying ? 52 : 30) * s; ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    const t = (state.time * 5 + i * 0.29 + u.sway) % 1, h = y - tall * (0.14 + i * 0.22), from = x - u.facing * long * (0.25 + t * 0.5);
+    ctx.globalAlpha = a * (1 - t) * 0.9; ctx.strokeStyle = i % 2 ? '#8fe6ff' : '#3fb0ff'; ctx.lineWidth = (2.6 - i * 0.3) * s; ctx.beginPath(); ctx.moveTo(from, h); ctx.lineTo(from - u.facing * long * (0.45 + 0.2 * (i % 3)), h); ctx.stroke();
   }
+  ctx.globalAlpha = 1;
+}
+function sparks(x, y, r, seed, a) {
+  const beat = Math.floor(state.time * 15 + seed * 3), at = n => { const v = Math.sin(beat * 12.9898 + seed * 78.233 + n * 37.719) * 43758.5453; return v - Math.floor(v); };
+  ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath();
+  for (let i = 0; i < 2; i++) { const from = at(i) * 6.28, to = from + 1 + at(i + 5) * 1.4; for (let k = 0; k <= 4; k++) { const w = from + (to - from) * k / 4, far = r * (0.72 + 0.5 * at(i * 7 + k + 9)); ctx[k ? 'lineTo' : 'moveTo'](x + Math.cos(w) * far, y + Math.sin(w) * far); } }
+  for (const [color, wide] of [['rgba(63,176,255,.7)', 0.2], ['#e8fbff', 0.075]]) { ctx.globalAlpha = a; ctx.strokeStyle = color; ctx.lineWidth = r * wide; ctx.stroke(); }
+  ctx.globalAlpha = 1;
+}
+// A green cross: he is getting better
+function plus(x, y, r, a) {
+  ctx.globalAlpha = a;
+  for (const [color, grow] of [['#0d5b33', r * 0.24], ['#6dff9f', 0]]) { ctx.fillStyle = color; ctx.fillRect(x - r / 3 - grow, y - r - grow, r / 1.5 + 2 * grow, 2 * r + 2 * grow); ctx.fillRect(x - r - grow, y - r / 3 - grow, 2 * r + 2 * grow, r / 1.5 + 2 * grow); }
   ctx.globalAlpha = 1;
 }
 // Two golden arrows go up over somebody who got stronger
@@ -210,9 +250,9 @@ function prop(c, x, y, r, t) { c.fillStyle = 'rgba(214,228,255,.3)'; c.beginPath
 // ── The button over the battle ────────────────────────────────────────────────
 // The sign of each power, around 0, 0 and 32 high
 const SIGNS = {
-  ARMOR(c) { shieldSign(c, 0, 0, 1.05); },
+  BOOST(c) { disc(c, '#0c2b45', -10, 9.4, 6.4); disc(c, '#4fa8f2', -10, 9.4, 5); disc(c, '#a9dcff', -11.4, 7.6, 1.7); disc(c, '#7a3d00', 5, -4, 12.4); disc(c, '#ffb52e', 5, -4, 10.8); disc(c, '#ffe07a', 2, -7.6, 3.4); piece(c, '#fff', 'M5 -11.4L7.1 -6.6L12.3 -6.2L8.3 -2.8L9.6 2.3L5 -0.5L0.4 2.3L1.7 -2.8L-2.3 -6.2L2.9 -6.6Z'); },
   AIRDROP(c) { c.strokeStyle = '#dfe8f7'; c.lineWidth = 1.3; c.beginPath(); for (const x of [-14, -5, 5, 14]) { c.moveTo(x, -4); c.lineTo(0, 11); } c.stroke(); for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#f4f7ff' : '#7fb8ff'; c.beginPath(); c.moveTo(-15 + i * 7.5, -3); c.quadraticCurveTo(-9.6 + i * 6.4, -21, 0, -16.5); c.quadraticCurveTo(-3.2 + i * 6.4, -19.4, -15 + (i + 1) * 7.5, -3); c.fill(); } disc(c, '#1b2a44', 0, 11.4, 5.6); disc(c, '#ff8a6b', 0, 11.4, 4.4); disc(c, 'rgba(255,255,255,.5)', -1.4, 9.8, 1.4); },
-  RECHARGE(c) { c.fillStyle = '#0d3b2a'; box(c, -9.6, -12.6, 19.2, 28.8, 4); c.fill(); slab(c, '#0d3b2a', -4.6, -16.4, 9.2, 5); slab(c, '#d8ffe6', -3.2, -15, 6.4, 3.4); c.fillStyle = '#46e08a'; box(c, -7.6, -10.6, 15.2, 24.8, 2.6); c.fill(); piece(c, '#fff7c2', 'M2.4 -8L-6 3L-0.6 3L-2.4 11.6L6 0L0.6 0Z'); },
+  TURBO(c) { for (const [x, y, l] of [[-17, -7, 9], [-19, 0, 9], [-17, 7, 9]]) slab(c, '#8fe6ff', x, y - 1.2, l, 2.4); for (const x of [-7, 4]) { piece(c, '#0c2b45', `M${x - 1.6} -13.6L${x + 14} 0L${x - 1.6} 13.6Z`); piece(c, '#3fb0ff', `M${x} -10.4L${x + 11.8} 0L${x} 10.4Z`); piece(c, '#c9f4ff', `M${x} -10.4L${x + 11.8} 0L${x} 0Z`); } },
   RAGE(c) { piece(c, '#ff6a1f', 'M1 -17C8 -9 13 -4 13 4.6A13 12 0 0 1 -13 4.6C-13 -1 -9 -4 -8 -9C-5 -7 -4 -5 -4 -3C0 -7 2 -12 1 -17Z'); piece(c, '#ffd257', 'M1 -4C4.6 0 7.4 3 7.4 7.6A7.4 7.4 0 0 1 -7.4 7.6C-7.4 4 -5 2.6 -4.4 0C-2.4 1 -2 2 -2 3C0.4 1 1.4 -1.4 1 -4Z'); },
   RESUPPLY(c) { for (const x of [-9, 0, 9]) cartridge(c, x, x ? 1.5 : -0.5, 2.2); },
   UPGRADE(c) { c.lineCap = c.lineJoin = 'round'; for (const [color, wide] of [['#7a3d00', 8.4], ['#ffd23f', 5]]) { c.strokeStyle = color; c.lineWidth = wide; c.beginPath(); for (const y of [-1, 10]) { c.moveTo(-11, y); c.lineTo(0, y - 10); c.lineTo(11, y); } c.stroke(); } },
@@ -222,7 +262,7 @@ function setPowers() {      // when a battle begins
   ['left', 'right'].forEach((side, i) => {
     const btn = document.getElementById(side + '-power'), { power } = decks[i];
     btn.hidden = !power; if (!power) return;
-    btn.replaceChildren(signArt(power.name), make('b', power.name), make('em'), make('span', make('i'))); btn.title = power.does; btn.dataset.now = '';
+    btn.replaceChildren(signArt(power.name), make('b', power.name), make('em'), make('span', make('i'))); btn.title = [power.does, power.gains].filter(Boolean).join(' '); btn.dataset.now = '';
   });
   showPowers();
 }
@@ -231,8 +271,8 @@ function showPowers() {
   ['left', 'right'].forEach((side, i) => {
     const board = state.boards[i], { power, locks } = board.deck, btn = document.getElementById(side + '-power');
     if (!power) return;
-    const all = Object.keys(locks).length, open = all - allLocked(board).length, own = state.powers[i], is = open < all ? 'shut' : charged(board) && board.touched ? 'ready' : own.ammo || own.armor || own.rage ? 'on' : 'fills';
-    const says = is === 'shut' ? `${open}/${all}` : is === 'ready' ? 'TAP!' : power.passive && board.level ? `LEVEL ${board.level}` : '', wide = Math.round((is === 'shut' ? open / all : Math.min(1, board.power / barOf(board))) * 100) + '%';
+    const all = Object.keys(locks).length, open = all - allLocked(board).length, own = state.powers[i], is = open < all ? 'shut' : charged(board) && board.touched ? 'ready' : own.ammo || own.rage || own.turbo ? 'on' : 'fills';
+    const says = is === 'shut' ? `${open}/${all}` : is === 'ready' ? 'TAP!' : board.level ? `LEVEL ${board.level}` : '', wide = Math.round((is === 'shut' ? open / all : Math.min(1, board.power / barOf(board))) * 100) + '%';
     if (btn.dataset.now === is + says + wide) return;
     btn.dataset.now = is + says + wide; btn.className = 'power ' + is; btn.querySelector('em').textContent = says; btn.querySelector('i').style.width = wide;
   });

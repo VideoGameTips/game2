@@ -6,7 +6,7 @@
 <title>Army Sim</title>
 <!-- the bar of sushigamelab.com: back, rankings, language, account. On any other site there is no such file, and the game plays without. -->
 <script src="/sushi.js" data-game="army-sim"></script>
-<script src="zh.js?v=1230"></script>
+<script src="zh.js?v=1231"></script>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { height: 100%; }
@@ -171,6 +171,8 @@ h1 { font-size: clamp(32px, 4vw, 60px); line-height: 1.15; font-weight: 900; let
 .sheet .does { padding: 0 4px; color: #fff; font-size: 14px; line-height: 1.3; }
 .does canvas { width: 20px; height: 20px; margin-right: 4px; vertical-align: -5px; }
 .does b { margin-right: 6px; color: var(--gold); font-weight: 900; }
+.does small { display: block; color: #ffe39a; font-size: 1em; }
+.does small::before { content: '\25B2'; margin-right: 3px; color: #7dff9a; font-size: .8em; }
 #units .does { padding-bottom: 8px; font-size: 16px; }
 .faction em { position: absolute; top: 7px; right: 9px; padding: 1px 10px; border-radius: 99px; background: #fff; color: #16204a; font-size: 14px; font-style: normal; font-weight: 900; }
 @media (max-width: 899px), (max-height: 560px) {
@@ -187,7 +189,8 @@ h1 { font-size: clamp(32px, 4vw, 60px); line-height: 1.15; font-weight: 900; let
   .faction .does { font-size: 13px; line-height: 1.25; }
   .does canvas { width: 17px; height: 17px; vertical-align: -4px; }
 }
-@media (max-height: 560px) and (min-width: 560px) { #factions { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-height: 560px) and (min-width: 560px) { #factions { grid-template-columns: repeat(3, minmax(0, 1fr)); } .faction small { display: inline; margin-left: 5px; } }
+@media (max-height: 350px) { .faction small { display: none; } }      /* no room for what comes on top */
 @media (max-width: 559px) { .faction div { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (max-width: 699px) { .group { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 [data-side="1"] .card { background: linear-gradient(#fff4f2, #f3bdb6); color: #4a1616; }
@@ -274,10 +277,10 @@ h1 { font-size: clamp(32px, 4vw, 60px); line-height: 1.15; font-weight: 900; let
   </div>
 </div>
 
-<script src="board.js?v=1238"></script>
+<script src="board.js?v=1239"></script>
 <script src="body.js?v=1232"></script>
-<script src="power.js?v=1231"></script>
-<script src="hurt.js?v=1231"></script>
+<script src="power.js?v=1232"></script>
+<script src="hurt.js?v=1232"></script>
 <script>
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
@@ -2031,17 +2034,19 @@ const GIANTS = ['meteor', 'tankmech', 'heavytank', 'airhangar'];
 const giant = () => GIANTS[Math.floor(Math.random() * GIANTS.length)];
 
 // A cup of the board is full: one of them walks out behind the base, now and then at the beacon, for the side that holds it
-function comeOut(side, type, times = 1, hitsAir) {
+function comeOut(side, ...who) {
   if (full(side)) return;
-  const { beacon, units } = state, u = spawnUnit(side, type, times * edgeOf(decks, side) * (decks[side].power?.passive ? UPGRADE ** state.boards[side].level : 1), hitsAir);
+  const { beacon, units } = state, u = bred(side, ...who);
   if (beacon.owner === side && !u.def.isFlying && Math.random() < 0.3) u.x = beacon.x - (side ? -10 : 10);
   units.push(u);
-  if (type === decks[side].boss) tell('BOSS!', side);
+  if (u.type === decks[side].boss) tell('BOSS!', side);
   return u;
 }
+// One of them, as strong as this side has them
+const bred = (side, type, times = 1, hitsAir) => spawnUnit(side, type, times * edgeOf(decks, side) * (decks[side].power?.passive ? UPGRADE ** state.boards[side].level : 1), hitsAir);
 let activeSide = 0;   // the side of the player
 // Big words over the field for a moment
-function tell(text, side) { state.notice = { text, side, left: 2 }; }
+function tell(text, side, more) { state.notice = { text, side, more, left: more ? 2.6 : 2 }; }      // more: a line below, in small
 function setSide(side) {
   activeSide = side;
   document.getElementById('controls').dataset.side = side;
@@ -2306,8 +2311,9 @@ function spawnTurretProjectile(base, target, dmg) {
 
 let guards = [[], []];   // the Shield Projectors and Fortifiers of each side, found anew every step
 function damageUnit(u, dmg, isSplash = false, own = false) {      // own: it was one of his own side
-  if (u.shieldActive || state.powers[u.side].armor) return;
-  if (state.powers[1 - u.side].rage && !own) dmg *= HARDER;
+  if (u.shieldActive) return;
+  const lucky = !own && luckyOf(1 - u.side);
+  if (!own) dmg *= harderOf(1 - u.side) * (lucky ? LUCKY : 1);
   if (isSplash && state) {
     // Shield Projector: allies within range take 70% less AoE damage
     if (guards[u.side].some(f => f.def.isShieldProjector && f.hp > 0 &&
@@ -2320,7 +2326,7 @@ function damageUnit(u, dmg, isSplash = false, own = false) {      // own: it was
         Math.hypot(f.x - u.x, f.y - u.y) <= f.def.range * TILE * UNIT_SCALE))
       dmg *= 0.85;
   }
-  if (u.hp > 0) seeHit(u, dmg);
+  if (u.hp > 0) seeHit(u, dmg, lucky);
   u.hp -= dmg;
 }
 
@@ -2462,9 +2468,11 @@ function update(dt) {
     if (u.type === 'recon') recons[u.side].push(u);
     if (u.def.isShieldProjector || u.def.isFortifier) guards[u.side].push(u);
   }
-  for (const u of state.units) {
-    if (u.hp <= 0) continue;
-    u.cooldown -= state.powers[u.side].ammo ? 2 * dt : dt; u.want = 0;
+  for (const u of state.units) for (let turn = turnsOf(u); turn > 0; turn--) {
+    if (u.hp <= 0) break;
+    const { ammo, heals } = state.powers[u.side];
+    if (heals && u.hp < u.maxHp && !u.def.isTower) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * heals * dt);
+    u.cooldown -= ammo ? 2 * dt : dt; u.want = 0;
     if (helpless(u)) continue;                 // it flies through the air or rolls over the ground
 
     // Shield logic for Tank Mech
@@ -3091,7 +3099,7 @@ function update(dt) {
   }
   state.flames = state.flames.filter(f => f.life > 0);
 
-  for (const u of state.units) if (u.hp > 0) moveBody(u, dt);
+  for (const u of state.units) if (u.hp > 0) for (let turn = u.turns ?? 1; turn > 0; turn--) moveBody(u, dt);
   moveBodies(dt);
 
   // Particles
@@ -3159,9 +3167,10 @@ function update(dt) {
 
 function applyBaseDamage(base, dmg, byItself = false) {
   if (base.hp <= 0 || base.safe > 0) return;
-  if (state.powers[1 - base.side].rage && !byItself) dmg *= HARDER;
+  const lucky = !byItself && luckyOf(1 - base.side);
+  if (!byItself) dmg *= harderOf(1 - base.side) * (lucky ? LUCKY : 1);
   dmg *= 2 ** (Math.max(0, state.time - long()) / 120);
-  seeHit(base, dmg);
+  seeHit(base, dmg, lucky);
   base.hp = Math.max(0, base.hp - dmg);
   if (base.hp > 0 || base.life === base.lives.length - 1) return;
   base.life++;
@@ -3175,7 +3184,7 @@ const nukeZone = side => side === 0 ? [80, W / 2] : [W / 2, W - 80];
 function nuke(base) {
   const [from, to] = nukeZone(base.side), hit = o => o.x >= from && o.x <= to;
   const away = base.side === 0 ? 1 : -1;
-  for (const u of state.units) if (hit(u) && !u.def.isTower && !state.powers[u.side].armor) {      // (what nothing can hurt, a nuke cannot either)
+  for (const u of state.units) if (hit(u) && !u.def.isTower) {
     spawnExplosion(u.x, midY(u)); u.hp = 0;
     Object.assign(u, { vx: away * (50 + Math.random() * 150), vy: -90 - Math.random() * 130, rolls: true });      // thrown away from the base
   }
@@ -3671,7 +3680,7 @@ function drawUnit(u) {
     if (u.facing < 0) ctx.scale(-1, 1);
   }
   if (u.diveAngle) ctx.rotate(u.diveAngle); // Zero dive tilt
-  ctx.scale(s, s);
+  const grown = grownOf(u); ctx.scale(s * grown, s * grown);
   def.draw(ctx, u);
   if (marks && man) cracks(ctx, marks);
   ctx.restore();
@@ -3733,6 +3742,7 @@ function drawWords() {
   ctx.fillStyle = paused ? '#ffd76a' : notice.side === 0 ? '#a5dcff' : '#ffb3a8';
   ctx.strokeText(text, w / 2, y);
   ctx.fillText(text, w / 2, y);
+  if (!paused && notice.more) { px *= 0.56; ctx.font = `900 ${px}px ${FONT}`; ctx.lineWidth = px / 4; ctx.fillStyle = '#ffd76a'; ctx.strokeText(notice.more, w / 2, y + px * 1.5); ctx.fillText(notice.more, w / 2, y + px * 1.5); }
   ctx.restore();
 }
 
@@ -3780,7 +3790,7 @@ const toggleList = () => toggleSheet('list', () => {
     return board.deck.power ? [title, tellPower(board.deck.power), group] : [title, group];
   })));
 });
-const tellPower = ({ name, does }) => { const line = make('p', signArt(name), make('b', name), does); line.className = 'does'; return line; };
+const tellPower = ({ name, does, gains }) => { const line = make('p', signArt(name), make('b', name), does, ...(gains ? [make('small', gains)] : [])); line.className = 'does'; return line; };
 // Who goes to war: first your faction, then the one you fight. Or all units again
 const toggleWar = () => toggleSheet('war', () => askFaction());
 let asked = 0;
