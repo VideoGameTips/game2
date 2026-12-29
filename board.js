@@ -89,8 +89,8 @@ const BAR = 50, POWERS = {
 };
 const WAR = Object.entries({
   Iron: [212, { pistol: [4.07], riot: [4.36], shotgun: [7.73], covertruck: [9.72], acar: [11.6], rpg: [1.4, true], ifv: [15.4], lightheli: [9.45], tank: [23.7] }],
-  Shadow: [265, { dmr: [5.19], netlauncher: [5.19], scoutbike: [9.23], sfor: [6.48], sniper: [1.24, true], fav: [14.9], transport: [4.03], sniperelite: [2.56, true], thcp: [14.9] }],
-  Volt: [184, { energypistol: [3], empt: [3.48], energyrifle: [3.74], shockwave: [9.51], recon: [3.64], adaptbot: [11.9], shieldproj: [9.15], railgun: [3.96], droneswarm: [5.39] }],
+  Shadow: [265, { dmr: [5.13], netlauncher: [5.13], scoutbike: [9.13], sfor: [6.41], sniper: [1.23, true], fav: [14.7], transport: [3.99], sniperelite: [2.53, true], thcp: [14.7] }],
+  Volt: [184, { energypistol: [2.96], empt: [3.43], energyrifle: [3.7], shockwave: [9.4], recon: [3.6], adaptbot: [11.8], shieldproj: [9.04], railgun: [3.92], droneswarm: [5.33] }],
   Fire: [14, { grenadier: [2.28], ceng: [1.92], overcharger: [4.16, true], ar: [3.31], clusterarty: [3.02], gatling: [3.02, true], flamethrower: [7.79], zero: [4.89], napalm: [10.9] }],
   Sky: [198, { autorifle: [3.61], medic: [1.4], aa: [0.976, true], truck: [1.83], flak: [0.863, true], supt: [9.86], javelin: [4.42], fighter: [8.53], ahcp: [2.78] }],
   Thunder: [44, { hmg: [4.08, true], fortifier: [2.15], mort: [0.511], atgun: [2.86], aps: [7.46], spg: [4.7], gunship: [5.71], artillery: [1.99], soviet: [10.7] }],

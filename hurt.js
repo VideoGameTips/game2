@@ -98,14 +98,15 @@ function muzzleOf(u) {
   const { x, y, s } = placeOf(u), [gx, gy] = u.def.gun || [24, -u.def.h / 2], mid = pivot(u.def, onWheels(u)), cos = Math.cos(u.tilt), sin = Math.sin(u.tilt), dx = gx * u.facing, dy = gy + mid;
   return [x + (dx * cos - dy * sin) * s, y + (dx * sin + dy * cos - mid) * s];
 }
-// The bigger he is, the bigger are his shots, and the fire at the end of his gun
-const wideOf = u => Math.sqrt(sizeOf(u.def) / view.size);
+// The bigger he is, the bigger are his shots, and the fire at the end of his gun. A boss has a ball of fire there, an energy cannon (bolt) a blue spark; a gun that fires fast has a small one
+const wideOf = u => Math.sqrt(sizeOf(u.def) / view.size) * (u.def.boss && u.def.rate > 5 ? 0.6 : 1);
+const glowOf = ({ def }) => (def.bolt ? SPARK : def.boss && FIREBALL);
 // The battle knows only one size for all. So a shot is drawn that much higher when it leaves his gun (rise), and not before it is out of it (gun, way) ...
 const outOf = u => { if (u.def.isJet || u.def.alwaysAdvance) return {}; const [gun, y] = muzzleOf(u); return { gun, way: u.facing, wide: wideOf(u), rise: high(midY(u)) + row(u.lane) - y }; };
 // ... and that much higher when it comes to the middle of somebody
 const riseOf = u => (u.def.isJet || u.def.alwaysAdvance ? 0 : high(midY(u)) - footOf(u) + u.def.h * UNIT_SCALE * sizeOf(u.def) / 2);
 // He does not go quietly: balls of fire all over him when he falls, and once more when he lies there (b.life: seconds until he is gone)
-const FIREBALL = ['#fffbe0', '#ffd257', '#ff8a1f', 'rgba(214,70,10,0)'];
+const FIREBALL = ['#fffbe0', '#ffd257', '#ff8a1f', 'rgba(214,70,10,0)'], SPARK = ['#ffffff', '#b8f0ff', '#3fb0ff', 'rgba(30,90,255,0)'];
 function blowUp(b, x, y, tall) {
   for (const from of [4, 2.5]) for (const [late, dx, dy, big] of [[0, 0, 0.5, 1], [0.12, -0.8, 0.35, 0.75], [0.22, 0.75, 0.45, 0.8], [0.34, 0.1, 1, 0.6]]) {
     const t = from - b.life - late;

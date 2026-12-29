@@ -274,10 +274,10 @@ h1 { font-size: clamp(32px, 4vw, 60px); line-height: 1.15; font-weight: 900; let
   </div>
 </div>
 
-<script src="board.js?v=1237"></script>
+<script src="board.js?v=1238"></script>
 <script src="body.js?v=1232"></script>
 <script src="power.js?v=1231"></script>
-<script src="hurt.js?v=1230"></script>
+<script src="hurt.js?v=1231"></script>
 <script>
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
@@ -360,7 +360,7 @@ const piece = (ctx, color, line) => { ctx.fillStyle = color; ctx.fill(outlines[l
 const disc = (ctx, color, x, y, r) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
 const slab = (ctx, color, x, y, w, h) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
 // How far a gun has slid back: 1 right after a shot, 0 when it is at rest
-const kicked = u => { const since = 1 / u.def.rate - u.cooldown; return u.cooldown > 0 && since < 0.4 ? Math.min(since / 0.04, 1 - (since - 0.04) / 0.36) : 0; };
+const kicked = u => { const since = 1 / u.def.rate - u.cooldown; return u.cooldown > 0 && since >= 0 && since < 0.4 ? Math.min(since / 0.04, 1 - (since - 0.04) / 0.36) : 0; };
 // Wheels stand on y = 5, and have turned as far as the car has gone
 function tyres(ctx, u, r, ...xs) {
   const y = 5 - r, turn = u.walked / r;
@@ -1054,7 +1054,7 @@ const UNIT_DEFS = {
     name: 'Energy Rifle', hp: 400,
     dmg: 15, rate: 6, range: 6, speed: 1.0,
     h: 30,
-    isPiercing: true, noBaseDamage: true,
+    isPiercing: true,
     ballColor: ['#0277bd', '#b71c1c'],
     draw(ctx, u) {
       drawBall(ctx, this.ballColor[u.side]);
@@ -1218,10 +1218,10 @@ const UNIT_DEFS = {
   // ── Drone Swarm ───────────────────────────────────────────────────────────
   droneswarm: {
     name: 'Drone Swarm', hp: 600, maxHp: 600,
-    dmg: 0, rate: 0.2, range: 5, speed: 0.9,
-    h: 28, isDroneSwarm: true,
-    ballColor: [['#9ff0ff', '#22a9d2', '#0b5068'], ['#ffb4de', '#da48a0', '#701d4e']], gun: [24, -14],
-    // A nest on wheels. They sit on its roof until they swarm, and come back as new ones
+    dmg: 100, rate: 1, range: 5, speed: 0.9,
+    h: 28, isDroneSwarm: true, bolt: true,
+    ballColor: [['#9ff0ff', '#22a9d2', '#0b5068'], ['#ffb4de', '#da48a0', '#701d4e']], gun: [35, -23],
+    // A nest on wheels, with an energy cannon over the driver. They sit on its roof until they swarm, and come back as new ones
     draw(ctx, u) {
       const [light, mid, dark] = this.ballColor[u.side], home = Math.max(0, Math.min(4, Math.floor((4.7 - u.swarmTimer) * 2.5))), t = now();
       slab(ctx, '#1b222b', -28, -5, 55, 4);
@@ -1235,6 +1235,8 @@ const UNIT_DEFS = {
       }
       piece(ctx, mid, 'M9 -4L9 -20.4L19 -20.4L26 -11.4L29.4 -9.6L29.4 -4Z'); piece(ctx, light, 'M9 -18.4L9 -20.4L19 -20.4L20.5 -18.4Z'); slab(ctx, dark, 9, -6.6, 20.4, 2.6);
       piece(ctx, '#0c2b45', 'M13.4 -17.6L18.4 -17.6L23.4 -11.2L13.4 -11.2Z'); piece(ctx, '#9fe8ff', 'M14.6 -16.4L17.6 -16.4L20.2 -13.2L14.6 -13.2Z');
+      const back = kicked(u) * 3; slab(ctx, '#39434f', 18 - back, -24.6, 15, 3.2); slab(ctx, '#8a99ae', 18 - back, -24.6, 15, 1); for (const x of [23, 26.4, 29.8]) slab(ctx, '#80d8ff', x - back, -25.2, 1.5, 4.4); disc(ctx, '#80d8ff', 33.4 - back, -23, 2.1 + kicked(u)); disc(ctx, '#ffffff', 33.4 - back, -23, 1);
+      piece(ctx, dark, 'M13.4 -20L14.8 -25.6Q15.4 -26.8 17 -26.8L20.4 -26.8Q22 -26.8 22.6 -25.4L24 -20Z'); piece(ctx, light, 'M14.5 -24.6L14.8 -25.6Q15.4 -26.8 17 -26.8L20.4 -26.8Q22 -26.8 22.9 -24.6Z');
       wire(ctx, '#8a99ae', 1, [12.6, -20], [12.6, -28]); ctx.fillStyle = '#cfd8e6'; ctx.beginPath(); ctx.ellipse(12.6, -28, 5 * Math.abs(Math.cos(t * 1.6)) + 0.8, 3.4, 0, 0, Math.PI * 2); ctx.fill(); disc(ctx, Math.sin(t * 7) > 0 ? '#ff5a3c' : '#ffd76a', 12.6, -28, 1.1);
       tyres(ctx, u, 5.8, -22, -9, 18.6); disc(ctx, '#ffe39a', 28.2, -7.8, 1.3);
     }
@@ -1290,12 +1292,12 @@ const UNIT_DEFS = {
   // ── APS Vehicle ───────────────────────────────────────────────────────────
   aps: {
     name: 'APS Vehicle', hp: 1200, maxHp: 1200,
-    dmg: 0, rate: 0, range: 3, speed: 0.7,
-    h: 28, isAPS: true, apsRadius: 3, noBaseDamage: true,
-    ballColor: [['#d6c4ff', '#845ce0', '#3c2384'], ['#ffaab8', '#c7324f', '#610e24']], gun: [24, -14],
-    // It shoots shots out of the air: an eye that turns, and tubes to both sides
+    dmg: 8, rate: 4.5, range: 3, speed: 0.7,
+    h: 28, isAPS: true, apsRadius: 3,
+    ballColor: [['#d6c4ff', '#845ce0', '#3c2384'], ['#ffaab8', '#c7324f', '#610e24']], gun: [14, -24],
+    // It shoots shots out of the air, and at whoever comes near: an eye that turns, and tubes to both sides
     draw(ctx, u) {
-      const [light, mid, dark] = this.ballColor[u.side], t = now() * 3.4 + u.sway, wide = Math.cos(t), busy = u.apsTimer > 0.35;
+      const [light, mid, dark] = this.ballColor[u.side], t = now() * 3.4 + u.sway, wide = Math.cos(t), busy = u.apsTimer > 0.35 || kicked(u) > 0.3;
       track(ctx, u, -26, 25, -5.5, 4);
       piece(ctx, dark, 'M-27 -3L-24.4 -13L14 -13L26.4 -5L24 -2Z'); piece(ctx, mid, 'M-26.6 -5L-24.4 -13L14 -13L26.4 -5L25 -3.6L-26.8 -3.6Z'); piece(ctx, light, 'M-24.9 -11L-24.4 -13L14 -13L17.1 -11Z');
       piece(ctx, '#0c2b45', 'M9 -11.6L13 -11.6L19.6 -7.4L9 -7.4Z'); piece(ctx, '#9fe8ff', 'M10.2 -10.8L12.6 -10.8L15.6 -8.8L10.2 -8.8Z');
@@ -1424,12 +1426,12 @@ const UNIT_DEFS = {
   // ── Transport Helicopter ──────────────────────────────────────────────────
   thcp: {
     name: 'Transport Heli', hp: 900, maxHp: 900,
-    dmg: 0, rate: 0, range: 4, speed: 1.1,
-    h: 28, isFlying: true, isTransportHeli: true, noBaseDamage: true,
-    ballColor: [['#b4cf8e', '#5f8440', '#33491f'], ['#f0b48e', '#b0532f', '#5f2413']],
-    // Long, with a rotor at each end. The soldiers sit behind the round windows until they jump
+    dmg: 6, rate: 10, range: 4, speed: 1.1,
+    h: 28, isFlying: true, isTransportHeli: true,
+    ballColor: [['#b4cf8e', '#5f8440', '#33491f'], ['#f0b48e', '#b0532f', '#5f2413']], gun: [41, -1.8],
+    // Long, with a rotor at each end, a gun under its nose and another one in the door. The soldiers sit behind the round windows until they jump
     draw(ctx, u) {
-      const [light, mid, dark] = this.ballColor[u.side];
+      const [light, mid, dark] = this.ballColor[u.side], back = kicked(u) * 2;
       ctx.fillStyle = '#1b222b'; for (const x of [-24, -17, 17]) { ctx.beginPath(); ctx.arc(x, -1.8, 3.2, 0, Math.PI * 2); ctx.fill(); }
       shape(ctx, dark, [-36, -21], [-31, -34], [-20, -34], [-14, -21]);                        // the tower at the back
       shape(ctx, mid, [-36, -21], [-33, -29], [-19, -29], [-14, -21]);
@@ -1440,6 +1442,8 @@ const UNIT_DEFS = {
       ctx.fillStyle = '#0c2b45'; ctx.beginPath(); ctx.moveTo(22, -18.6); ctx.lineTo(28, -18.6); ctx.bezierCurveTo(32, -16, 34.4, -13.4, 35, -11); ctx.lineTo(22, -11); ctx.closePath(); ctx.fill();
       shape(ctx, '#9fe8ff', [23.4, -17.2], [27, -17.2], [30, -14], [23.4, -14]);
       for (let i = 0; i < 5; i++) { ctx.fillStyle = '#0c2b45'; ctx.beginPath(); ctx.arc(-25 + i * 8.6, -12.6, 2.5, 0, Math.PI * 2); ctx.fill(); if (!u.deployed) { ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.arc(-25 + i * 8.6, -12.2, 1.5, 0, Math.PI * 2); ctx.fill(); } }
+      slab(ctx, '#141b26', 12.4, -18.8, 8.4, 13.4); crew(ctx, this.ballColor[u.side], 16.2, -13.4, 3.5); slab(ctx, '#5b6778', 13.4 - back, -10.6, 5.4, 3); wire(ctx, '#0f141b', 1.9, [18 - back, -9], [29 - back, -7]);      // the one in the door
+      disc(ctx, '#1b222b', 28, -4, 2.9); disc(ctx, '#4a5664', 27.4, -4.6, 1.3); wire(ctx, '#0f141b', 2.1, [28 - back, -3.6], [40 - back, -1.9]);
       ctx.fillStyle = '#39434f'; ctx.fillRect(-32, -26.5, 12, 4.6); ctx.fillStyle = '#ff9a3c'; ctx.fillRect(-33.6, -25.4, 1.8, 2.6);
       rotor(ctx, -26, -37.5, 28, 3, 22); rotor(ctx, 18, -30.5, 28, 3, -22);
     }
@@ -1565,10 +1569,10 @@ const UNIT_DEFS = {
   // ── Transport Vehicle ─────────────────────────────────────────────────────
   transport: {
     name: 'Transport Vehicle', hp: 1000, maxHp: 1000,
-    dmg: 0, rate: 0, range: 5, speed: 0.7,
-    h: 30, isTransport: true, noBaseDamage: true,
-    ballColor: [['#b0dbff', '#418fd4', '#184b72'], ['#ffd6a8', '#df8b38', '#804512']], gun: [24, -16],
-    // Eight wheels, a boat's nose, and seven friends behind the windows until it opens
+    dmg: 12, rate: 5, range: 5, speed: 0.7,
+    h: 30, isTransport: true,
+    ballColor: [['#b0dbff', '#418fd4', '#184b72'], ['#ffd6a8', '#df8b38', '#804512']], gun: [23, -27],
+    // Eight wheels, a boat's nose, a machine gun on the roof, and seven friends behind the windows until it opens
     draw(ctx, u) {
       const c = this.ballColor[u.side], [light, mid, dark] = c, open = u.deployed;
       if (open) piece(ctx, '#39434f', 'M-29 -4L-40 4L-38 5.4L-27 -1Z');
@@ -1577,7 +1581,7 @@ const UNIT_DEFS = {
       piece(ctx, dark, 'M18 -7.6L33 -10.2L31 -7.4Z');
       for (let i = 0; i < 4; i++) { const x = -23.6 + i * 9; slab(ctx, '#0c2b45', x - 3.4, -18.4, 6.8, 6.2); if (!open) { disc(ctx, '#ffd76a', x, -14.4, 2.5); ctx.fillStyle = dark; ctx.beginPath(); ctx.arc(x, -14.8, 2.7, Math.PI, 0); ctx.fill(); } else slab(ctx, '#174565', x - 3.4, -18.4, 6.8, 1.4); }
       piece(ctx, '#0c2b45', 'M13 -20.4L16.2 -20.4L25 -13.6L13 -13.6Z'); piece(ctx, '#9fe8ff', 'M14.2 -19.2L15.8 -19.2L20.2 -15.6L14.2 -15.6Z');
-      slab(ctx, '#39434f', -8, -26.6, 13, 3.2); slab(ctx, '#5b6778', -8, -26.6, 13, 1); wire(ctx, '#6f7d90', 0.7, [-25, -23], [-28.4, -33]); wire(ctx, '#8a99ae', 1, [-28, -9.8], [6, -9.8]);
+      gun(ctx, u, 1, -27, 20, 2.1, 2.4, 0, 0.8); piece(ctx, dark, 'M-9.6 -23.2L-8.2 -27.4Q-7 -30 -4 -30L0 -30Q3.6 -30 4.6 -27.2L6 -23.2Z'); piece(ctx, light, 'M-8 -27.9Q-6.8 -30 -4 -30L0 -30Q3 -30 4.3 -27.9Z'); wire(ctx, '#6f7d90', 0.7, [-25, -23], [-28.4, -33]); wire(ctx, '#8a99ae', 1, [-28, -9.8], [6, -9.8]);
       tyres(ctx, u, 5.5, -23.6, -11, 4, 17); disc(ctx, '#ffe39a', 29.4, -11.4, 1.4); slab(ctx, '#ff9a3c', -33, -12.6, 1.8, 2.6);
     }
   },
@@ -1717,10 +1721,10 @@ const UNIT_DEFS = {
   // ── Shield Projector ──────────────────────────────────────────────────────
   shieldproj: {
     name: 'Shield Projector', hp: 1200, maxHp: 1200,
-    dmg: 0, rate: 0.01, range: 4, speed: 0.6,
-    h: 30, isShieldProjector: true, noBaseDamage: true,
-    ballColor: [['#a9e4ff', '#2f8ce4', '#103f7e'], ['#ffb9e6', '#bd3c98', '#5c1648']], gun: [24, -15],
-    // A coil under a glass bell. What it makes keeps the others alive
+    dmg: 10, rate: 2, range: 4, speed: 0.6,
+    h: 30, isShieldProjector: true, bolt: true,
+    ballColor: [['#a9e4ff', '#2f8ce4', '#103f7e'], ['#ffb9e6', '#bd3c98', '#5c1648']], gun: [0, -24],
+    // A coil under a glass bell. What it makes keeps the others alive, and lightning jumps from it to whoever comes near
     draw(ctx, u) {
       const [light, mid, dark] = this.ballColor[u.side], t = now(), beat = 0.5 + 0.5 * Math.sin(t * 4 + u.sway);
       ctx.strokeStyle = light; ctx.lineCap = 'round';
@@ -1732,7 +1736,7 @@ const UNIT_DEFS = {
       piece(ctx, '#39434f', 'M-15 -14L-13 -17.4L9 -17.4L11 -14Z'); slab(ctx, '#ffcf4a', -12, -16.4, 20, 1.2);
       ctx.fillStyle = 'rgba(159,232,255,.28)'; ctx.beginPath(); ctx.arc(-2, -17.4, 10.4, Math.PI, 0); ctx.fill(); ctx.strokeStyle = '#dff4ff'; ctx.lineWidth = 0.9; ctx.stroke();
       slab(ctx, '#4a5664', -3.4, -22, 2.8, 4.8); ctx.strokeStyle = '#93a1b7'; ctx.lineWidth = 1; ctx.beginPath(); for (const y of [-18.6, -20.2, -21.8]) { ctx.moveTo(-5.2, y); ctx.lineTo(1.2, y); } ctx.stroke();
-      disc(ctx, light, -2, -23.2, 2.4 + beat * 0.9); disc(ctx, '#ffffff', -2, -23.2, 1.4);
+      disc(ctx, light, -2, -23.2, 2.4 + beat * 0.9 + kicked(u) * 3); disc(ctx, '#ffffff', -2, -23.2, 1.4 + kicked(u) * 1.6);
       piece(ctx, 'rgba(255,255,255,.55)', 'M-9.6 -20.6Q-8 -25 -4 -26.4Q-7.4 -23.6 -8.4 -20Z');
       tyres(ctx, u, 5.6, -17, 0, 17); disc(ctx, '#ffe39a', 25.4, -6.8, 1.3); slab(ctx, '#ff9a3c', -28.6, -9.4, 1.8, 2.4);
     }
@@ -2150,7 +2154,7 @@ function calcDamage(def, targetDef, dist, targetSide, attackerSide) {
 }
 
 function spawnMuzzle(x, y, u) {   // u: whose gun, if it is a unit's
-  state.particles.push({ type: 'muzzle', x, y, life: 0.12, maxLife: 0.12, at: u && muzzleOf(u), wide: u ? wideOf(u) : 1 });
+  state.particles.push({ type: 'muzzle', x, y, life: 0.12, maxLife: 0.12, at: u && muzzleOf(u), wide: u ? wideOf(u) : 1, glow: u && glowOf(u) });
 }
 function spawnBlood(x, y, metal) {      // metal: sparks
   for (let i = 0; i < 5; i++) {
@@ -2463,7 +2467,7 @@ function update(dt) {
     // Find enemies — ground units can't target flying units (only AA and flying units can)
     const canTargetFlying = u.def.isFlying || u.def.isAntiAir || u.def.hitsAir || u.def.alwaysAdvance || u.def.isTower ||
       (u.def.isAdaptBot && u.adaptMode === 'air');
-    const canAimAt = e => e.hp > 0 && !e.def.isTower && (e.def.isFlying ? canTargetFlying : !u.def.isAntiAir);
+    const canAimAt = e => e.hp > 0 && !e.def.isTower && (!e.def.isFlying || canTargetFlying);
     const enemies = armies[1 - u.side];
     const enemyBase = state.bases[u.side === 0 ? 1 : 0];
     const baseX = u.side === 0 ? W - 80 : 80;
@@ -2472,11 +2476,12 @@ function update(dt) {
     const reconBoost = recons[u.side].some(r => r.hp > 0 && Math.abs(r.x - u.x) / TILE <= 5 * UNIT_SCALE) ? 1.2 : 1.0;
     const reach = u.def.range * UNIT_SCALE * reconBoost;
 
-    // Distance check — AA only aims at flying targets; Javelin at the strongest one in range
+    // The nearest one. AA looks at the sky first, and at the ground when nothing up there is in range; Javelin takes the strongest one in range
     let nearestEnemy = null, nearestDist = Infinity, bestHp = 0;
     const { x } = u, javelin = u.def.isJavelin;
-    for (let kind = u.def.isAntiAir ? 1 : 0; kind < (canTargetFlying ? 2 : 1); kind++) {
-      const list = (kind ? air : ground)[1 - u.side];
+    for (const kind of u.def.isAntiAir ? [air, ground] : canTargetFlying ? [ground, air] : [ground]) {
+      const list = kind[1 - u.side];
+      if (u.def.isAntiAir && nearestDist <= reach) break;
       for (let i = 0; i < list.length; i++) {
         const e = list[i], dist = Math.abs(e.x - x) / TILE;
         if (dist >= nearestDist && !javelin || e.hp <= 0) continue;
@@ -2662,7 +2667,8 @@ function update(dt) {
         const step = u.def.speed * TILE * 4 * dt; // crash at 4× speed
         u.diveAngle = Math.atan2(dy, u.side === 0 ? dx : -dx);
         if (dist <= step + 4) {
-          // Impact — explode on the target only, no base damage
+          // Impact — on the target and who stands near it, or on the base if there is nobody left
+          if (!(tgt && tgt.hp > 0)) applyBaseDamage(enemyBase, u.def.kamikazeDmg);
           spawnExplosion(u.x, u.y);
           spawnExplosion(u.x, u.y + 10);
           const splashPx = u.def.kamikazeSplashR * TILE;
@@ -2860,7 +2866,7 @@ function update(dt) {
       }
       const muzzleX = u.x + u.ox + u.facing * 12;
       spawnMuzzle(muzzleX, u.y - u.def.h * UNIT_SCALE / 2, u);
-      kick(u, u.def.dmg * (u.def.volleyCount || 1) * (u.def.isShotgun ? 12 : 1));
+      if (!u.def.bolt) kick(u, u.def.dmg * (u.def.volleyCount || 1) * (u.def.isShotgun ? 12 : 1));      // (lightning has no weight)
 
       if (u.target && u.target.hp > 0) {
         const dist = Math.abs(u.target.x - u.x) / TILE;
@@ -2902,7 +2908,7 @@ function update(dt) {
           const others = volley > 1 ? enemies.filter(e => e !== u.target && canAimAt(e) && Math.abs(e.x - u.x) / TILE <= reach) : [];
           for (let v = 0; v < volley; v++) spawnProjectile(u, (v && others[v - 1]) || u.target, dmg, u.def);
         }
-      } else if (baseInRange && !u.def.noBaseDamage) {
+      } else if (baseInRange) {
         const volley = u.def.volleyCount || 1;
         for (let v = 0; v < volley; v++) applyBaseDamage(enemyBase, u.def.dmg);
         spawnMuzzle(baseX, GROUND_Y - 40);
@@ -3372,7 +3378,7 @@ function draw() {
       ctx.globalAlpha = pt.life / pt.maxLife;
       ctx.fillStyle = '#ffe082';
       const [x, y] = pt.at || [pt.x, high(pt.y)];
-      if (pt.wide > 1.4) blob(cloud(...FIREBALL), x, y, 12 * big * pt.wide, pt.life / pt.maxLife + 0.2);
+      if (pt.glow) blob(cloud(...pt.glow), x, y, 12 * big * pt.wide, pt.life / pt.maxLife + 0.2);
       else { ctx.beginPath(); ctx.arc(x, y, 6 * big * pt.wide, 0, Math.PI * 2); ctx.fill(); }
       ctx.globalAlpha = 1;
     } else if (pt.type === 'laser') {
@@ -3424,7 +3430,7 @@ function draw() {
       ctx.strokeStyle = 'rgba(255,87,34,0.4)';
       ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - (p.tx - p.x) * 0.2, p.y - (p.ty - p.y) * 0.2); ctx.stroke();
-    } else if (p.type === 'energyrifle') {
+    } else if (p.def?.bolt) {
       const dx = p.tx - p.x, dy = p.ty - p.y;
       const len = Math.hypot(dx, dy) || 1;
       // Glowing blue laser bolt
