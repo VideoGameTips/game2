@@ -5,7 +5,8 @@
 //   the boxes       a cup for each soldier: it takes as many balls as he is worth, and when it is full he walks out. The strong ones are locked at
 //                   first: a ball jumps off their lid and into a cup that is open
 //
-// In a faction war each side has one faction only: SPAWN leads straight into its one big box with five cups.
+// In a faction war each side has one faction only: SPAWN leads straight into its one big box with nine cups. And when all its locks are open, DEV becomes
+// POWER: the balls that fall through it bring soldiers as well, and each of them fills a bar. A full bar lets the power of the faction loose (power.js).
 // The pins go to and fro and kick the balls away, and the bumpers throw them right across the board: nobody can say for sure where one will end.
 // Both sides get balls at the same pace: slowly at first, then faster and faster. Whoever plays keeps up to RACK of them, says where each one falls,
 // and which locks to open; the other side does all that at random.
@@ -49,9 +50,11 @@ const START = 2, RACK = 10, SLOWEST = 3, FASTEST = 0.6, SPEEDS_UP = 240;       /
 const pace = time => SLOWEST * (FASTEST / SLOWEST) ** Math.min(1, time / SPEEDS_UP);
 const MANY = 40;                                                               // with so many balls on one board, SPLIT lets the next one through as it is
 // The sections of floor 1: from where to where
-const FIRST = [['SPLIT', 0, 28], ['SPAWN', 28, 72], ['DEV', 72, 100]];
-// What a section does. When there is nothing left to open, DEV is one more SPAWN
-const sectionOf = (board, slot) => FIRST[slot][0] === 'DEV' && !allLocked(board).length ? 'SPAWN' : FIRST[slot][0];
+const FIRST = [['SPLIT', 0, 28], ['SPAWN', 28, 72], ['DEV', 72, 100]], LAST = FIRST.length - 1;
+// What a section is. When there is nothing left to open, DEV is one more SPAWN, and in a faction war it fills the bar of the power as well
+const sectionOf = (board, slot) => FIRST[slot][0] !== 'DEV' || allLocked(board).length ? FIRST[slot][0] : board.deck.power ? 'POWER' : 'SPAWN';
+// How many balls the bar takes. Where every bar is a level that stays, the next one is longer
+const barOf = ({ deck: { power }, level }) => BAR * (power.passive ? level + 1 : 1), charged = board => board.power >= barOf(board);
 // A row of pins: how deep it is, how thick and how far apart they are and where the first one stands; how far they go to each side, and in how many
 // seconds there and back. Bumpers throw a ball right across the board
 const pinRow = (y, size, from, apart, to, sway = 0, secs = 1) => ({ y, size, sway, secs, pins: Array.from({ length: Math.ceil((to - from) / apart - 1e-6) }, (_, i) => from + i * apart) });
@@ -75,23 +78,33 @@ const ALL = { name: 'BIG BATTLE', shape: NINE, boxes: FACTION.map((name, i) => (
 // how many times as strong as usual, and whether it shoots at what flies as well.
 // Measured in thousands of whole battles: what a cup is worth to its side. All nine are worth about the same, so one who takes ten balls does ten times as much
 const LADDER = [1, 1, 2, 3, 4, 6, 8, 10, 15], TOLL = [0, 0, 0, 3, 4, 5, 7, 10, 15];
+// The power of each faction, and what it does, as it is told to whoever picks one. How it works: power.js. passive: nothing to tap, it comes by itself and stays
+const BAR = 50, POWERS = {
+  Iron: { name: 'RESUPPLY', does: '12 seconds of double fire, and 4 soldiers jump out of every truck and car.' },
+  Shadow: { name: 'VANISH', does: 'For 10 seconds nobody sees your units, and they fire faster.' },
+  Volt: { name: 'BLACKOUT', does: 'Lightning! For 5 seconds the enemy cannot move or shoot. Always: 15% more health.', health: 1.15 },
+  Fire: { name: 'FIRESTORM', does: 'Fire rains down, and the ground under the enemy burns for 7 seconds.' },
+  Sky: { name: 'AIR RAID', does: 'Five bombers fly over and bomb the enemy.' },
+  Thunder: { name: 'UPGRADE', does: 'Nothing to tap: every full bar makes all units hit 6% harder and live 6% longer, for good.', passive: true },
+};
 const WAR = Object.entries({
-  Iron: [212, { pistol: [4.2], riot: [4.5], shotgun: [8], covertruck: [10], acar: [12], rpg: [1.44, true], ifv: [16], lightheli: [9.7], tank: [24.5] }],
-  Shadow: [265, { dmr: [4.9], netlauncher: [4.9], scoutbike: [8.7], sfor: [6.1], sniper: [1.17, true], fav: [14], transport: [3.8], sniperelite: [2.4, true], thcp: [14] }],
-  Volt: [184, { energypistol: [3.1], empt: [3.6], energyrifle: [3.9], shockwave: [9.9], recon: [3.8], adaptbot: [12.5], shieldproj: [9.5], railgun: [4.1], droneswarm: [5.6] }],
-  Fire: [14, { grenadier: [2.2], ceng: [1.85], overcharger: [4, true], ar: [3.2], clusterarty: [2.9], gatling: [2.9, true], flamethrower: [7.5], zero: [4.7], napalm: [10.5] }],
-  Sky: [198, { autorifle: [3.5], medic: [1.54], aa: [0.95, true], truck: [1.8], flak: [0.84, true], supt: [9.6], javelin: [4.3], fighter: [8.3], ahcp: [2.7] }],
-  Thunder: [44, { hmg: [4, true], fortifier: [2.1], mort: [0.5], atgun: [2.8], aps: [7.3], spg: [4.6], gunship: [5.6], artillery: [1.95], soviet: [10.5] }],
+  Iron: [212, { pistol: [4.56], riot: [4.89], shotgun: [8.67], covertruck: [10.9], acar: [13], rpg: [1.57, true], ifv: [17.2], lightheli: [10.6], tank: [26.6] }],
+  Shadow: [265, { dmr: [4.62], netlauncher: [4.62], scoutbike: [8.21], sfor: [5.76], sniper: [1.1, true], fav: [13.2], transport: [3.58], sniperelite: [2.27, true], thcp: [13.2] }],
+  Volt: [184, { energypistol: [2.75], empt: [3.19], energyrifle: [3.43], shockwave: [8.72], recon: [3.34], adaptbot: [10.9], shieldproj: [8.38], railgun: [3.63], droneswarm: [4.94] }],
+  Fire: [14, { grenadier: [2.58], ceng: [2.16], overcharger: [4.69, true], ar: [3.74], clusterarty: [3.4], gatling: [3.4, true], flamethrower: [8.78], zero: [5.5], napalm: [12.3] }],
+  Sky: [198, { autorifle: [3.24], medic: [1.26], aa: [0.878, true], truck: [1.65], flak: [0.776, true], supt: [8.87], javelin: [3.98], fighter: [7.67], ahcp: [2.5] }],
+  Thunder: [44, { hmg: [4.4, true], fortifier: [2.32], mort: [0.552], atgun: [3.08], aps: [8.05], spg: [5.07], gunship: [6.17], artillery: [2.15], soviet: [11.6] }],
 }).map(([name, [hue, units]]) => {
   const keys = Object.keys(units);
-  return { name, shape: ONE, boxes: [{ name, hue, keys }], price: Object.fromEntries(keys.map((key, i) => [key, LADDER[i]])), locks: Object.fromEntries(keys.map((key, i) => [key, TOLL[i]]).filter(([, points]) => points)), how: units, boss: keys[8] };
+  return { name, shape: ONE, boxes: [{ name, hue, keys }], price: Object.fromEntries(keys.map((key, i) => [key, LADDER[i]])), locks: Object.fromEntries(keys.map((key, i) => [key, TOLL[i]]).filter(([, points]) => points)), how: units, boss: keys[8], power: POWERS[name] };
 });
 
 // Some beat some others although both are as strong, because of what they are: planes beat who hardly shoots at planes. A long battle makes a sure win of
 // that, so it is made up for. Who against whom, and how many times as strong he is then; the other one is as much weaker. Measured like the rest
 const EDGE = {
-  'Thunder Sky': 1.13, 'Sky Shadow': 1.1, 'Iron Fire': 1.08, 'Shadow Iron': 1.07, 'Shadow Thunder': 1.07, 'Fire Thunder': 1.06, 'Thunder Iron': 1.06,
-  'Iron Sky': 1.05, 'Sky Fire': 1.03, 'Shadow Volt': 1.03, 'Volt Thunder': 1.03, 'Sky Volt': 1.02,
+  'Shadow Iron': 1.15, 'Thunder Sky': 1.15, 'Sky Shadow': 1.13, 'Sky Volt': 1.13, 'Iron Fire': 1.12, 'Iron Sky': 1.12, 'Volt Thunder': 1.11,
+  'Fire Thunder': 1.11, 'Thunder Iron': 1.09, 'Volt Shadow': 1.04, 'Shadow Fire': 1.04, 'Shadow Thunder': 1.03, 'Sky Fire': 1.02, 'Volt Iron': 1.01,
+  'Fire Volt': 1.01,
 };
 const edgeOf = ([left, right], side) => { const [me, foe] = side ? [right.name, left.name] : [left.name, right.name]; return EDGE[`${me} ${foe}`] || 1 / (EDGE[`${foe} ${me}`] || 1); };
 
@@ -100,7 +113,7 @@ const allLocked = board => Object.keys(board.deck.locks).filter(key => !board.op
 const floorOf = (board, ball) => ball.floor === 2 ? board.deck.shape.floor : FLOORS[ball.floor];
 
 function newBoard(side, deck = ALL) {
-  return { side, deck, rack: START, next: SLOWEST, every: SLOWEST, aim: 50, touched: false, balls: [], cups: {}, dev: 0, open: {}, wants: null, waits: 0, chose: false, shows: [], news: [] };
+  return { side, deck, rack: START, next: SLOWEST, every: SLOWEST, aim: 50, touched: false, balls: [], cups: {}, dev: 0, open: {}, wants: null, waits: 0, chose: false, power: 0, level: 0, full: 0, fired: false, shows: [], news: [] };
 }
 // A ball of this side falls at x (0 to 100). byHand: somebody plays this side from now on, and has a few balls to begin with
 function dropBall(board, x, byHand = false) {
@@ -119,6 +132,7 @@ function openLock(board, key) {
   const { boxes, locks } = board.deck, box = boxes.findIndex(({ keys }) => keys.includes(key));
   if (!locked(board, key) || board.dev < locks[key]) return false;
   board.dev -= locks[key]; board.open[key] = true; board.wants = null; board.waits = 0;
+  if (!allLocked(board).length) { board.power = Math.min(BAR, BAR / 2 + board.dev); board.dev = 0; }      // the first bar is half full already, and the points that are left go in as well
   board.news.push({ box, slot: boxes[box].keys.indexOf(key), key, opened: true, left: 1.6 });
   return true;
 }
@@ -193,6 +207,7 @@ function fall(board, ball, dt, out, time) {
   // Floor 1: one of the three sections
   const slot = FIRST.findIndex(([, , to]) => ball.x < to), [, from, to] = FIRST[slot], what = sectionOf(board, slot);
   board.shows.push({ floor: 0, slot, left: 0.35 });
+  if (what === 'POWER' && !charged(board)) board.power++;
   if (what === 'DEV') { board.dev++; ball.gone = true; }
   else if (what === 'SPLIT' && board.balls.length < MANY) {
     const twin = { ...ball };
@@ -235,7 +250,7 @@ function inBox(board, ball, floor, before, out) {
 // Both boards side by side where there is room, otherwise only the one of your side. The strip above them, as high as the bar of
 // the site that lies over it at first, shows the balls that are kept.
 const STRIP = 50, TALL = 77.4, DEEP = 5;                               // DEEP: how high a section is
-const COLORS = { SPLIT: ['#ffe07a', '#e99a12', '#3a2400'], SPAWN: ['#43c981', '#14703e', '#fff'], DEV: ['#a487ff', '#5a31cf', '#fff'] };
+const COLORS = { SPLIT: ['#ffe07a', '#e99a12', '#3a2400'], SPAWN: ['#43c981', '#14703e', '#fff'], DEV: ['#a487ff', '#5a31cf', '#fff'], POWER: ['#7c1546', '#470a2b', '#fff'] };
 const boards = { canvas: document.getElementById('board'), w: 0, h: 0, sharp: 1, s: 1, at: [], art: {}, ball: [], aims: [null, null], levels: [{}, {}], over: null };
 const bctx = boards.canvas.getContext('2d');
 function fitBoards() {
@@ -314,8 +329,8 @@ function gear(c, x, y, r, color) {
 }
 // A board with everything that stands still, for a side
 function plate(board) {
-  const { side, deck } = board, { s } = boards, done = !allLocked(board).length;
-  return art(`plate ${side} ${deck.name} ${done}`, 100 * s, TALL * s, c => {
+  const { side, deck } = board, { s } = boards;
+  return art(`plate ${side} ${deck.name} ${sectionOf(board, LAST)}`, 100 * s, TALL * s, c => {
     const px = Math.max(10, Math.min(18, 3.1 * s)), { shape } = deck;
     box(c, 1, 1, 100 * s - 2, TALL * s - 2, 2.2 * s);
     c.fillStyle = shades(c, 0, 0, 0, TALL * s, side ? '#4a1826' : '#17296a', side ? '#200b15' : '#0b1438'); c.fill();
@@ -330,6 +345,7 @@ function plate(board) {
       c.fillStyle = ink;
       if (what === 'DEV') { gear(c, x + h * 0.72, mid, h * 0.36, '#fff'); c.fillStyle = ink; words(c, 'DEV', x + (w - h) / 2 + h * 0.4, mid, big, w - 2.6 * h); }
       else if (what === 'SPLIT') words(c, 'SPLIT ×2', x + w / 2, mid, big, w - 10);
+      else if (what === 'POWER') return;      // its bar and its name: drawBoards
       else { words(c, 'SPAWN', x + w / 2, mid, big, w - 2.6 * h); for (const d of [-1, 1]) { const ax = x + w / 2 + d * (w / 2 - h * 0.75), r = h * 0.24; c.beginPath(); c.moveTo(ax - r, mid - r * 0.6); c.lineTo(ax + r, mid - r * 0.6); c.lineTo(ax, mid + r * 0.9); c.fill(); } }
     });
     for (const [, , x] of FIRST.slice(0, 2)) { box(c, (x - 0.55) * s, (slots - 1.45) * s, 1.1 * s, (DEEP + 1.45) * s, 0.55 * s); c.fillStyle = '#e7ecff'; c.fill(); }      // the posts between them
@@ -409,9 +425,16 @@ function drawBoards() {
     drawPins(FLOORS[0], 0, 0, state.time);
     if (deck.boxes.length > 1) drawPins(FLOORS[1], 0, 0, state.time); else drawPins(shape.floor, ...shape.at(0), state.time);
     // the points of DEV, on its section
-    const dev = FIRST.length - 1, sum = board.shows.some(one => !one.floor && one.slot === dev);
-    if (sectionOf(board, dev) === 'DEV') {
-      const [, , to] = FIRST[dev], high = DEEP * s * 0.76, wide = high * 1.5, cx = to * s - wide / 2 - 0.8 * s - 2, cy = (FLOORS[0].slots + DEEP / 2) * s, k = sum ? 1.18 : 1;
+    const sum = board.shows.some(one => !one.floor && one.slot === LAST);
+    if (sectionOf(board, LAST) === 'POWER') {      // the bar, as full as it is. Full: it glows, and one taps it
+      const [, from] = FIRST[LAST], full = charged(board), x = from * s + 2, y = FLOORS[0].slots * s, w = (100 - from) * s - 4, h = DEEP * s, r = 1.2 * s, glow = 0.5 + 0.5 * Math.sin(now / 130);
+      levels.power = (levels.power || 0) + (Math.min(1, board.power / barOf(board)) - (levels.power || 0)) * 0.2;
+      bctx.save(); box(bctx, x, y, w, h, r); bctx.clip(); bctx.fillStyle = full ? `hsl(45 100% ${58 + glow * 22}%)` : shades(bctx, 0, y, 0, y + h, '#ff7ab0', '#e0246f'); bctx.fillRect(x, y, w * levels.power, h); bctx.restore();
+      const tapped = full && board.touched && !deck.power.passive;
+      bctx.fillStyle = full ? '#3a2400' : '#fff'; words(bctx, tapped ? 'TAP!' : 'POWER', x + w / 2, y + h * 0.53, Math.min(h * 0.74, 24), w - 8);
+      if (tapped) { bctx.strokeStyle = '#fff'; bctx.lineWidth = 2 + glow * 2; box(bctx, x, y, w, h, r); bctx.stroke(); }
+    } else if (sectionOf(board, LAST) === 'DEV') {
+      const [, , to] = FIRST[LAST], high = DEEP * s * 0.76, wide = high * 1.5, cx = to * s - wide / 2 - 0.8 * s - 2, cy = (FLOORS[0].slots + DEEP / 2) * s, k = sum ? 1.18 : 1;
       box(bctx, cx - wide * k / 2, cy - high * k / 2, wide * k, high * k, high * k / 2); bctx.fillStyle = '#24105f'; bctx.fill();
       bctx.fillStyle = '#ffd76a'; words(bctx, String(board.dev), cx, cy + high * 0.05, high * 0.86 * k, wide);
     }
@@ -500,7 +523,8 @@ function label(name, x, y, px, { balls, points, side } = {}) {
 
 // ── Mouse, fingers and keys ───────────────────────────────────────────────────
 // Tap a board where the ball should fall. Hold, and one after the other falls. The side whose board you touch is yours. Tap a lock you have the
-// points for, and it opens. With keys: A and D, S, W for a lock on the left board, the arrows on the right one. So two can play at one computer.
+// points for, and it opens; tap POWER when its bar is full. With keys: A and D, S, W for a lock or the power on the left board, the arrows on the right
+// one. So two can play at one computer.
 {
   const { canvas, aims } = boards, held = new Map(), KEYS = { KeyA: [0, -1], KeyD: [0, 1], KeyS: [0, 0], KeyW: [0, 2], ArrowLeft: [1, -1], ArrowRight: [1, 1], ArrowDown: [1, 0], ArrowUp: [1, 2] };
   const spot = e => {
@@ -524,6 +548,8 @@ function label(name, x, y, px, { balls, points, side } = {}) {
     board.chose = true;
     return true;
   };
+  // The finger is on POWER
+  const onPower = ({ side, at: [px, py], finger }) => { const { s } = boards, more = finger ? 14 : 2, y = FLOORS[0].slots * s; return sectionOf(state.boards[side], LAST) === 'POWER' && px > FIRST[LAST][1] * s && py > y - more && py < y + DEEP * s + more; };
   const drop = ({ side, x }) => {
     if (!state || state.over || state.paused) return;
     if (!mine && state.time > 12) startGame();             // until now one only looked on: your battle begins at its beginning
@@ -538,7 +564,7 @@ function label(name, x, y, px, { balls, points, side } = {}) {
     e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     const at = spot(e); if (!at) return;
     point(at);
-    if (unlock(at.side, cupAt(at, key => ready(state.boards[at.side], key))?.key)) return;
+    if (unlock(at.side, cupAt(at, key => ready(state.boards[at.side], key))?.key) || onPower(at) && tapPower(at.side)) return;
     drop(at); held.set(e.pointerId, { ...at, next: 0.45 });
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, e => { held.delete(e.pointerId); if (e.pointerType !== 'mouse') aims.fill(null); });
@@ -550,7 +576,7 @@ function label(name, x, y, px, { balls, points, side } = {}) {
     if (e.repeat || held.has(e.code)) return;
     const [side, way] = key;
     aims[side] ??= state.boards[side].aim;
-    if (way === 2) { const board = state.boards[side]; unlock(side, allLocked(board).find(key => ready(board, key))); return; }
+    if (way === 2) { const board = state.boards[side]; unlock(side, allLocked(board).find(key => ready(board, key))) || tapPower(side); return; }
     if (!way) drop({ side, x: aims[side] });
     held.set(e.code, { side, way, next: 0.45 });
   });

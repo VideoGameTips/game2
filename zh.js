@@ -20,8 +20,17 @@ window.Sushi?.words({
   'ALL UNITS': '全部兵种', 'The stronger a unit is, the more balls its cup needs. A lock costs DEV points: tap it on the board.': '越厉害的兵，要的球越多。带锁的要用研发点开：在弹珠台上点那把锁。',
 
   // Faction war
-  'FACTION WAR': '阵营大战', 'One faction against another, nine kinds of units each. Pick yours!': '一个阵营打一个阵营，每边 9 种兵。挑一个你喜欢的！', 'BIG BATTLE': '大混战', 'All nine factions on one board': '54 种兵全在一块弹珠台上',
+  'FACTION WAR': '阵营大战', 'PICK YOUR FACTION': '挑你的阵营', 'WHO DO YOU FIGHT?': '跟谁打？', 'YOU': '你', 'BIG BATTLE': '大混战', 'RANDOM': '随便来一个', 'BACK': '退回去',
   'Iron': '铁甲军', 'Shadow': '暗影军', 'Volt': '闪电军', 'Fire': '烈火军', 'Sky': '天空军', 'Thunder': '雷霆军',
+
+  // The power of each faction
+  'POWER': '大招', 'TAP!': '点！', 'LEVEL {0}': '{0} 级',
+  'RESUPPLY': '补给', '12 seconds of double fire, and 4 soldiers jump out of every truck and car.': '12 秒开枪快一倍，每辆车再跳下来 4 个兵。',
+  'VANISH': '隐身', 'For 10 seconds nobody sees your units, and they fire faster.': '10 秒谁也看不见你的兵，开枪还更快。',
+  'BLACKOUT': '断电', 'Lightning! For 5 seconds the enemy cannot move or shoot. Always: 15% more health.': '闪电劈下来，对面 5 秒动不了也打不了。平时血就多 15%。',
+  'FIRESTORM': '火海', 'Fire rains down, and the ground under the enemy burns for 7 seconds.': '天上下火，对面脚下烧 7 秒。',
+  'AIR RAID': '空袭', 'Five bombers fly over and bomb the enemy.': '5 架轰炸机飞过去，对着对面扔炸弹。',
+  'UPGRADE': '升级', 'Nothing to tap: every full bar makes all units hit 6% harder and live 6% longer, for good.': '不用点：每攒满一条，全军的攻击和血永远多 6%。',
 
   // The units
   'Riot Shield': '盾兵', 'Pistol': '手枪兵', 'Assault Rifle': '步枪兵', 'Shotgun': '霰弹枪', 'RPG': '火箭筒', 'Sniper': '狙击手', 'Flamethrower APC': '喷火车',
@@ -29,7 +38,7 @@ window.Sushi?.words({
   'Soviet Bomber': '火箭车', 'Zero Fighter': '零式飞机', 'Gatling': '加特林', 'Heavy Armour Tank': '重坦克', 'Aircraft Hangar': '飞机库', 'Tank Mech': '机甲',
   'Energy Pistol': '能量手枪', 'Auto Rifle': '自动步枪', 'Energy Rifle': '能量步枪', 'Meteor MLRS': '流星火箭', 'Truck': '卡车', 'Recon Drone': '侦察机',
   'Mini Drone': '小无人机', 'Mobile Cover Truck': '掩护车', 'Javelin Team': '标枪导弹', 'Drone Swarm': '无人机群', 'Cluster Artillery': '集束炮',
-  'Napalm Striker': '燃烧弹', 'APS Vehicle': '拦截车', 'Attack Helicopter': '攻击直升机', 'Supply Truck': '补给车', 'HMG Team': '重机枪', 'Mortar Team': '迫击炮',
+  'Napalm Striker': '燃烧弹', 'APS Vehicle': '拦截车', 'Attack Helicopter': '攻击直升机', 'Medic Truck': '医疗车', 'HMG Team': '重机枪', 'Mortar Team': '迫击炮',
   'Armored Car': '装甲车', 'Transport Heli': '运兵直升机', 'Marksman': '神枪手', 'Combat Engineer': '工兵', 'Infantry Vehicle': '步兵战车', 'Special Forces': '特种兵',
   'Fighter Jet': '战斗机', 'Transport Vehicle': '运兵车', 'Grenadier': '掷弹兵', 'Scout Bike': '摩托兵', 'Self-Propelled Gun': '自行火炮',
   'Light Helicopter': '小直升机', 'Combat Medic': '医疗兵', 'EMP Trooper': '电磁兵', 'Shield Projector': '护盾车', 'Sniper Elite': '王牌狙击手', 'Net Launcher': '撒网兵',

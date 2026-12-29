@@ -6,7 +6,7 @@
 <title>Army Sim</title>
 <!-- the bar of sushigamelab.com: back, rankings, language, account. On any other site there is no such file, and the game plays without. -->
 <script src="/sushi.js" data-game="army-sim"></script>
-<script src="zh.js?v=1228"></script>
+<script src="zh.js?v=1229"></script>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { height: 100%; }
@@ -35,6 +35,22 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .lives i { width: 18px; height: 9px; border-radius: 2px; background: #7fd6ff; transform: skewX(-18deg); }
 .right .lives i { background: #ff9d8a; transform: skewX(18deg); }
 .lives[data-life="1"] i:nth-child(-n+1), .lives[data-life="2"] i:nth-child(-n+2), .lives[data-life="3"] i:nth-child(-n+3) { background: rgba(255,255,255,.2); }
+/* the power of its faction: a bar, and when that is full, a button */
+.power { grid-column: 1 / 3; justify-self: end; display: grid; grid-template-columns: 38px auto auto; align-items: center; gap: 1px 9px; direction: ltr; min-width: 172px; min-height: 44px; margin-top: 2px; padding: 2px 16px 2px 5px; border: 2px solid rgba(255,255,255,.35); border-radius: 99px; background: rgba(11,18,48,.82); font-size: 15px; font-weight: 900; line-height: 1.1; text-align: left; white-space: nowrap; cursor: default; pointer-events: auto; }
+.power[hidden], body:not(.playing) .power { display: none; }
+.power canvas { grid-row: 1 / 3; width: 38px; height: 38px; }
+.power b { align-self: end; }
+.power em { align-self: end; justify-self: end; font-size: 13px; font-style: normal; color: var(--gold); }
+.power span { grid-column: 2 / 4; align-self: start; display: block; height: 7px; margin-top: 2px; overflow: hidden; border-radius: 4px; background: rgba(255,255,255,.2); }
+.power i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(#ff7ab0, #e0246f); transition: width .25s; }
+.power.shut canvas, .power.shut b { opacity: .55; }
+.power.shut i { background: linear-gradient(#a487ff, #5a31cf); }
+.power.shut em { color: #c9b6ff; }
+.power.on { border-color: var(--gold); }
+.power.ready { border-color: #fff; background: linear-gradient(#ffe48a, #f0a51a); color: #3a2400; text-shadow: none; cursor: pointer; animation: ready .45s ease-in-out infinite alternate; }
+.power.ready em { font-size: 15px; color: #a3121c; }
+.power.ready i { background: #fff; }
+@keyframes ready { to { transform: scale(1.07); box-shadow: 0 0 24px #ffd76a; } }
 #buttons { display: flex; justify-content: center; gap: 8px; }
 .round { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0; border: 2px solid rgba(255,215,106,.55); border-radius: 22px; background: rgba(11,18,48,.8); color: var(--gold); font-size: 15px; font-weight: 800; }
 .round:hover { border-color: var(--gold); }
@@ -85,6 +101,8 @@ h1 { font-size: clamp(32px, 4vw, 60px); line-height: 1.15; font-weight: 900; let
   .base-info span { font-size: 13px; }
   .hp-bar-wrap { height: 14px; }
   .lives i { width: 14px; }
+  .power { justify-self: stretch; grid-template-columns: 32px auto auto; min-width: 0; min-height: 42px; padding: 1px 12px 1px 4px; gap: 1px 7px; font-size: 14px; }
+  .power canvas { width: 32px; height: 32px; }
   #status { display: none; }
   #hello { top: 70px; }
   #hello p { font-size: 16px; }
@@ -133,19 +151,45 @@ h1 { font-size: clamp(32px, 4vw, 60px); line-height: 1.15; font-weight: 900; let
 .card i { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #d6f0ff, #3aa0f5 45%, #0c4a94); }
 .card em { position: absolute; top: 5px; left: 6px; min-width: 24px; padding: 1px 0; border-radius: 7px; background: #6d7aa8; color: #fff; font-size: 15px; font-style: normal; font-weight: 900; }
 .card [data-grade="S"] { background: #d9302c; } .card [data-grade="A"] { background: #c25a00; } .card [data-grade="B"] { background: #8a3fd1; } .card [data-grade="C"] { background: #1f7fe0; }
-@media (max-width: 1120px), (max-height: 500px) { #list, #war { padding-top: 54px; } }      /* below the little sushi of the site */
+@media (max-width: 1120px), (max-height: 500px) { #list, #war { padding-top: max(10px, 54px - var(--sushi-bar, 0px)); } }      /* below the little sushi of the site */
 .card .lock { position: absolute; top: 3px; right: 3px; width: 26px; height: 30px; }
-#factions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-content: start; gap: 10px; overflow-y: auto; padding: 0 14px 16px; }
-.faction { padding: 8px 8px 9px; border: 2px solid hsl(var(--hue) 75% 66%); border-radius: 14px; background: linear-gradient(hsl(var(--hue) 58% 36%), hsl(var(--hue) 62% 19%)); text-align: left; }
+/* all six at one glance, on every screen: who has to scroll first does not know that there are more */
+#war .sheet { grid-template-rows: auto minmax(0, 1fr); }
+#war header { gap: 8px; }
+#war h2 { flex: 1; }
+#war-back[hidden] { display: none; }
+#war-other { min-height: 44px; padding: 0 18px; border: 0; border-radius: 99px; background: var(--gold); color: #1a1400; font-size: 16px; font-weight: 800; white-space: nowrap; }
+#war-other:hover { background: #ffe7a3; }
+#factions { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 10px; overflow-y: auto; padding: 10px 14px 14px; }
+.faction { display: grid; align-content: start; gap: 6px; position: relative; padding: 7px 8px 8px; border: 2px solid hsl(var(--hue) 75% 66%); border-radius: 14px; background: linear-gradient(hsl(var(--hue) 58% 36%), hsl(var(--hue) 62% 19%)); text-align: left; }
 .faction:hover, .faction:focus-visible { border-color: #fff; filter: brightness(1.12); }
-.faction h3 { padding: 0 4px 6px; font-size: 20px; font-weight: 900; }
+.faction h3 { padding: 0 4px; font-size: 20px; line-height: 1.2; font-weight: 900; }
 .faction div { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
 .faction span { display: grid; justify-items: center; padding: 3px 0 4px; border-radius: 8px; background: linear-gradient(#f1f5ff, #b6c6f3); color: #16204a; font-size: 14px; font-weight: 900; }
-.faction canvas { width: 100%; height: auto; }
+.faction div canvas { width: 100%; height: auto; }
 .faction i { display: inline-block; width: 11px; height: 11px; margin-right: 3px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #d6f0ff, #3aa0f5 45%, #0c4a94); }
-#every { grid-column: 1 / -1; --hue: 225; }
-#every p { padding: 0 4px; font-size: 15px; font-weight: 600; }
-@media (max-width: 699px) { .group { grid-template-columns: repeat(3, minmax(0, 1fr)); } .faction div { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.sheet .does { padding: 0 4px; color: #fff; font-size: 14px; line-height: 1.3; }
+.does canvas { width: 20px; height: 20px; margin-right: 4px; vertical-align: -5px; }
+.does b { margin-right: 6px; color: var(--gold); font-weight: 900; }
+#units .does { padding-bottom: 8px; font-size: 16px; }
+.faction em { position: absolute; top: 7px; right: 9px; padding: 1px 10px; border-radius: 99px; background: #fff; color: #16204a; font-size: 14px; font-style: normal; font-weight: 900; }
+@media (max-width: 899px), (max-height: 560px) {
+  #war header { padding: 7px 8px 0 14px; }
+  #war h2 { font-size: 19px; }
+  #war-other { min-height: 40px; padding: 0 14px; font-size: 15px; }
+  #factions { gap: 7px; padding: 7px 8px 8px; }
+  .faction { gap: 4px; padding: 5px 6px 6px; border-radius: 12px; }
+  .faction h3 { font-size: 17px; }
+  .faction em { top: 5px; right: 6px; padding: 0 8px; font-size: 12px; }
+  .faction div { gap: 2px; }
+  .faction span { padding: 1px 0; border-radius: 5px; }
+  .faction span b { display: none; }
+  .faction .does { font-size: 13px; line-height: 1.25; }
+  .does canvas { width: 17px; height: 17px; vertical-align: -4px; }
+}
+@media (max-height: 560px) and (min-width: 560px) { #factions { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 559px) { .faction div { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 699px) { .group { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 [data-side="1"] .card { background: linear-gradient(#fff4f2, #f3bdb6); color: #4a1616; }
 [data-side="1"] .card i { background: radial-gradient(circle at 35% 30%, #ffe0da, #f2604f 45%, #8c1c14); }
 .round:active, #sides button:active, #switches button:active, #btn-more:active { transform: translateY(2px); }
@@ -198,6 +242,7 @@ h1 { font-size: clamp(32px, 4vw, 60px); line-height: 1.15; font-weight: 900; let
       <div class="hp-bar-wrap"><div class="hp-bar" id="left-hp-bar"></div></div>
       <div class="lives" id="left-lives"><i></i><i></i><i></i><i></i></div>
       <span id="left-hp-text"></span>
+      <button class="power" id="left-power" hidden onclick="tapPower(0)"></button>
     </div>
     <div id="status"></div>
     <div class="base-info right">
@@ -205,6 +250,7 @@ h1 { font-size: clamp(32px, 4vw, 60px); line-height: 1.15; font-weight: 900; let
       <div class="hp-bar-wrap"><div class="hp-bar" id="right-hp-bar"></div></div>
       <div class="lives" id="right-lives"><i></i><i></i><i></i><i></i></div>
       <span id="right-hp-text"></span>
+      <button class="power" id="right-power" hidden onclick="tapPower(1)"></button>
     </div>
   </div>
 </div>
@@ -219,18 +265,18 @@ h1 { font-size: clamp(32px, 4vw, 60px); line-height: 1.15; font-weight: 900; let
   <h2 id="winner-text"></h2>
   <p id="overlay-side"></p>
   <p id="overlay-sub"></p>
-  <button id="restart-btn" onclick="playWith(decks[activeSide])">PLAY AGAIN</button><button id="other-btn" onclick="toggleWar()">FACTION WAR</button>
+  <button id="restart-btn" onclick="playAgain()">PLAY AGAIN</button><button id="other-btn" onclick="toggleWar()">FACTION WAR</button>
 </div>
 <div id="war" hidden>
   <div class="sheet">
-    <header><h2>FACTION WAR</h2><button class="round" title="CLOSE" aria-label="CLOSE" onclick="toggleWar()"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></header>
-    <p>One faction against another, nine kinds of units each. Pick yours!</p>
+    <header><button class="round" id="war-back" title="BACK" aria-label="BACK" onclick="askFaction()"><svg viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></svg></button><h2 id="war-title"></h2><button id="war-other"></button><button class="round" title="CLOSE" aria-label="CLOSE" onclick="toggleWar()"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></header>
     <div id="factions"></div>
   </div>
 </div>
 
-<script src="board.js?v=1235"></script>
+<script src="board.js?v=1236"></script>
 <script src="body.js?v=1231"></script>
+<script src="power.js?v=1229"></script>
 <script>
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
@@ -1290,12 +1336,12 @@ const UNIT_DEFS = {
 
   // ── Supply Truck ──────────────────────────────────────────────────────────
   supt: {
-    name: 'Supply Truck', hp: 900, maxHp: 900,
-    dmg: 0, rate: 0, range: 4, speed: 0.6,
-    h: 28, isSupplyTruck: true, noBaseDamage: true,
-    healRate: 40,
-    ballColor: [['#b9f5c4', '#3bb563', '#155f2f'], ['#ffc6d0', '#e3536f', '#7e1f35']], gun: [26, -14],
-    // Boxes and bandages. The lamp on its roof turns while it heals
+    name: 'Medic Truck', hp: 900, maxHp: 900,
+    dmg: 15, rate: 6, range: 5, speed: 0.6,
+    h: 28, isSupplyTruck: true,
+    healRate: 40, healRange: 4,
+    ballColor: [['#b9f5c4', '#3bb563', '#155f2f'], ['#ffc6d0', '#e3536f', '#7e1f35']], gun: [31, -29],
+    // Boxes and bandages, and a machine gun, for nobody asks a truck whether it only helps. The lamp on its roof turns while it heals
     draw(ctx, u) {
       const [light, mid, dark] = this.ballColor[u.side], blink = Math.sin(now() * 6 + u.sway) > 0;
       slab(ctx, '#1b222b', -28, -5, 56, 4);
@@ -1306,6 +1352,7 @@ const UNIT_DEFS = {
       piece(ctx, '#0c2b45', 'M14 -17.8L19.2 -17.8L23 -11.4L14 -11.4Z'); piece(ctx, '#9fe8ff', 'M15.2 -16.6L18.4 -16.6L20.4 -13.4L15.2 -13.4Z'); slab(ctx, dark, 10.4, -17.6, 2, 9);
       slab(ctx, '#39434f', 11, -22, 6, 1.8); disc(ctx, blink ? '#ffe39a' : '#ff9a3c', 14, -23.4, 2.1); if (blink) disc(ctx, 'rgba(255,227,154,.3)', 14, -23.4, 4.4);
       slab(ctx, '#b0793f', -24, -31, 9, 6.2); slab(ctx, '#d79b57', -24, -31, 9, 1.8); slab(ctx, '#b0793f', -13.4, -29.4, 7.4, 4.6); slab(ctx, '#d79b57', -13.4, -29.4, 7.4, 1.4); wire(ctx, '#6f7d90', 0.8, [-26, -25], [-26, -28], [-4, -28], [-4, -25]);
+      wire(ctx, '#39434f', 1.9, [2, -25], [5, -28.4]); gun(ctx, u, 3, -29, 25, 2.4, 3, 0, 0.8); slab(ctx, '#39434f', -1, -31, 9, 4.2); slab(ctx, '#5b6778', -1, -31, 9, 1.2); slab(ctx, '#ffcf4a', 2.6, -27.2, 3.6, 2.6); piece(ctx, mid, 'M8 -33.4L11 -33.4L11 -26L8 -25Z');
       tyres(ctx, u, 6, -21, -7, 19.6); disc(ctx, '#ffe39a', 29.2, -8, 1.4);
     }
   },
@@ -1627,25 +1674,20 @@ const UNIT_DEFS = {
   // ── Combat Medic ─────────────────────────────────────────────────────────
   medic: {
     name: 'Combat Medic', hp: 450, maxHp: 450,
-    dmg: 20, rate: 0.8, range: 3, speed: 1.0,
-    h: 30, isSupplyTruck: true, healRate: 20, noBaseDamage: true,
+    dmg: 30, rate: 3, range: 5, speed: 1.0,
+    h: 30, isSupplyTruck: true, healRate: 20, healRange: 3,
     ballColor: ['#ffffff','#ef9a9a'],
     draw(ctx, u) {
-      // White/pale body
+      // The same sign as on his truck. The bag is on the back
+      const [mid, dark] = u.side === 0 ? ['#3bb563', '#155f2f'] : ['#e3536f', '#7e1f35'], sign = (x, y, k) => { ctx.fillStyle = '#fff'; ctx.fillRect(x - k, y - 3 * k, 2 * k, 6 * k); ctx.fillRect(x - 3 * k, y - k, 6 * k, 2 * k); };
+      ctx.fillStyle = dark; ctx.fillRect(-BR - 9, -BR - 6, 11, 14); ctx.fillStyle = mid; ctx.fillRect(-BR - 9, -BR - 6, 11, 10); sign(-BR - 4.6, -BR - 0.6, 1);
       drawBall(ctx, u.side === 0 ? '#cfd8dc' : '#ef9a9a');
-      // Red cross armband
-      ctx.fillStyle = '#f44336';
-      ctx.fillRect(-BR + 2, -4, BR * 2 - 4, 3);
-      ctx.fillRect(-2, -BR + 2, 4, BR * 2 - 4);
-      // Medical bag
-      ctx.fillStyle = '#fff9c4';
-      ctx.fillRect(BR, -4, 10, 8);
-      ctx.fillStyle = '#f44336';
-      ctx.fillRect(BR + 3, -2, 4, 2);
-      ctx.fillRect(BR + 4, -3, 2, 4);
-      // Sidearm
-      ctx.fillStyle = '#424242';
-      ctx.fillRect(BR + 2, -BR - 1, 9, 3);
+      disc(ctx, dark, -1, -BR + 1, 7.4); disc(ctx, mid, -1, -BR + 1, 6.4); sign(-1, -BR + 1, 1.55);
+      // A small machine pistol: whoever comes near the wounded gets to know it
+      const back = kicked(u) * 2.4;
+      ctx.fillStyle = '#263238'; ctx.fillRect(BR - 4 - back, -BR - 4, 15, 6); ctx.fillStyle = '#5b6778'; ctx.fillRect(BR - 4 - back, -BR - 4, 15, 1.8);
+      ctx.fillStyle = '#39434f'; ctx.fillRect(BR + 11 - back, -BR - 2.6, 8, 3); ctx.fillStyle = '#111'; ctx.fillRect(BR + 17 - back, -BR - 3.4, 3, 4.6);
+      ctx.fillStyle = '#39434f'; ctx.fillRect(BR + 4 - back, -BR + 2, 3.6, 9); ctx.fillStyle = '#5d4037'; ctx.fillRect(BR - 2 - back, -BR + 2, 4, 6);
     }
   },
 
@@ -1918,13 +1960,15 @@ addEventListener('sgl:authchange', ({ detail }) => { if (detail && player && det
 let mine = false;
 function begin() { if (!mine) { mine = true; document.body.classList.add('playing'); window.Sushi?.play(); } }
 // What the two sides play with: all units, or one faction each (WAR in board.js)
-let decks = [ALL, ALL];
-function playWith(deck) {      // the other side takes one of the other factions at random
-  const others = WAR.filter(one => one !== deck), foe = deck === ALL ? ALL : others[Math.floor(Math.random() * others.length)];
+let decks = [ALL, ALL], chosen = false;      // chosen: you said whom you want to fight
+function playWith(deck, foe) {      // nobody said against whom: one of the other factions, at random
+  const others = WAR.filter(one => one !== deck);
+  chosen = !!foe; foe ??= deck === ALL ? ALL : others[Math.floor(Math.random() * others.length)];
   if (mine) { mine = false; window.Sushi?.over(); }
   decks = activeSide ? [foe, deck] : [deck, foe];
   startGame(); begin();
 }
+const playAgain = () => playWith(decks[activeSide], chosen ? decks[1 - activeSide] : undefined);
 function startGame() {
   document.getElementById('overlay').style.display = 'none';
   sent = [0, 0];
@@ -1960,8 +2004,9 @@ function startGame() {
     over: false,
     winner: -1,
     blasts: [],            // nukes going off: { side, left }
+    powers: [newPower(), newPower()], fx: [],      // what the factions can do once in a while: power.js
   };
-  Object.assign(boards, { levels: [{}, {}], over: null }); repaint();
+  Object.assign(boards, { levels: [{}, {}], over: null }); repaint(); setPowers();
   ['left', 'right'].forEach((name, side) => { document.getElementById(name + '-name').textContent = decks[side] === ALL ? name.toUpperCase() + ' BASE' : decks[side].name; });
   showPause();
   // Spawn one defense tower per side (quarter-map positions)
@@ -1982,10 +2027,11 @@ const giant = () => GIANTS[Math.floor(Math.random() * GIANTS.length)];
 // A cup of the board is full: one of them walks out behind the base, now and then at the beacon, for the side that holds it
 function comeOut(side, type, times = 1, hitsAir) {
   if (full(side)) return;
-  const { beacon, units } = state, u = spawnUnit(side, type, times * edgeOf(decks, side), hitsAir);
+  const { beacon, units } = state, u = spawnUnit(side, type, times * edgeOf(decks, side) * (decks[side].power?.passive ? UPGRADE ** state.boards[side].level : 1), hitsAir);
   if (beacon.owner === side && !u.def.isFlying && Math.random() < 0.3) u.x = beacon.x - (side ? -10 : 10);
   units.push(u);
   if (type === decks[side].boss) tell('BOSS!', side);
+  return u;
 }
 let activeSide = 0;   // the side of the player
 // Big words over the field for a moment
@@ -2043,11 +2089,11 @@ function spawnUnit(side, key, times = 1, hitsAir = false) {
   const x = side === 0 ? 30 : W - 30;
   const id = Math.random().toString(36).slice(2);
   // Zeros spawn at the top of the screen; other fliers climb from the ground
-  const y = def.alwaysAdvance ? 8 : def.isFlying ? UNIT_Y - 4 : UNIT_Y;
+  const y = def.alwaysAdvance ? 8 : def.isFlying ? UNIT_Y - 4 : UNIT_Y, hp = def.hp * state.powers[side].health;
   return {
     id, side, type: key, def,
     lane: def.isTower ? 0 : nextLane++ % LANES,   // which row it is drawn in, nothing else
-    hp: def.hp, maxHp: def.hp,
+    hp, maxHp: hp,
     x, y,
     facing: side === 0 ? 1 : -1,   // turns round for an enemy behind it
     cooldown: 0,
@@ -2293,7 +2339,7 @@ function flyJet(u, dt, foes, base, baseX) {
   const { def } = u, ahead = u.side === 0 ? 1 : -1;
   if (u.dir === undefined) Object.assign(u, { dir: ahead > 0 ? -0.55 : Math.PI + 0.55, leg: 'climb', roll: ahead, y: UNIT_Y - 14, missileIn: 0.6, trail: [] });
   if (state.movePaused) return;
-  if (!u.prey || u.prey.hp <= 0) u.prey = jetPrey(u, foes);
+  if (!u.prey || u.prey.hp <= 0 || !foes.length) u.prey = jetPrey(u, foes);
   const prey = u.prey, tx = prey ? prey.x : baseX, ty = prey ? midY(prey) : UNIT_Y - 34;
   const dx = tx - u.x, dy = ty - u.y, dist = Math.hypot(dx, dy), aim = Math.atan2(dy, dx), level = Math.cos(u.dir) >= 0 ? 1 : -1;
 
@@ -2358,13 +2404,14 @@ function update(dt) {
   if (state.time >= long()) for (const base of state.bases) applyBaseDamage(base, base.maxHp * 0.004 * dt * state.units.filter(u => u.side !== base.side).length / (state.units.length || 1));
 
   for (const board of state.boards) boardStep(board, dt, state.time, (...who) => comeOut(board.side, ...who), state.spawnFrozen);
+  movePowers(dt);
 
   // Turrets
   if (!state.turretFrozen) for (const base of state.bases) {
     base.turretCooldown -= dt;
-    if (base.turretCooldown <= 0) {
+    if (base.turretCooldown <= 0 && !state.powers[base.side].dark) {
       // Find nearest enemy in range
-      const enemies = state.units.filter(u => u.side !== base.side && u.hp > 0 && !u.def.isTower);
+      const enemies = unseen(1 - base.side) ? [] : state.units.filter(u => u.side !== base.side && u.hp > 0 && !u.def.isTower);
       // Base X
       const bx = base.side === 0 ? 80 : W - 80;
       let closest = null, closestDist = Infinity;
@@ -2389,14 +2436,16 @@ function update(dt) {
   guards = [[], []];
   for (const u of state.units) {
     armies[u.side].push(u);
-    if (!u.def.isTower) (u.def.isFlying ? air : ground)[u.side].push(u);
+    if (!u.def.isTower && !unseen(u.side)) (u.def.isFlying ? air : ground)[u.side].push(u);
     if (u.type === 'recon') recons[u.side].push(u);
     if (u.def.isShieldProjector || u.def.isFortifier) guards[u.side].push(u);
   }
   for (const u of state.units) {
     if (u.hp <= 0) continue;
-    u.cooldown -= dt; u.want = 0;
+    const { ammo, hidden, dark } = state.powers[u.side];
+    u.cooldown -= dt * (ammo ? 2 : hidden ? 1.5 : 1); u.want = 0; u.puzzled = false;
     if (helpless(u)) continue;                 // it flies through the air or rolls over the ground
+    if (dark && !u.def.isJet && !u.def.alwaysAdvance) continue;
 
     // Shield logic for Tank Mech
     if (u.def.shieldHp && !u.shieldUsed && u.hp <= u.def.shieldHp) {
@@ -2413,7 +2462,7 @@ function update(dt) {
     const canTargetFlying = u.def.isFlying || u.def.isAntiAir || u.def.hitsAir || u.def.alwaysAdvance || u.def.isTower ||
       (u.def.isAdaptBot && u.adaptMode === 'air');
     const canAimAt = e => e.hp > 0 && !e.def.isTower && (e.def.isFlying ? canTargetFlying : !u.def.isAntiAir);
-    const enemies = armies[1 - u.side];
+    const enemies = unseen(1 - u.side) ? [] : armies[1 - u.side];
     const enemyBase = state.bases[u.side === 0 ? 1 : 0];
     const baseX = u.side === 0 ? W - 80 : 80;
 
@@ -2468,7 +2517,7 @@ function update(dt) {
     if (u.def.isAHCP) {
       if (u.ahcpRocketTimer === undefined) u.ahcpRocketTimer = 3;
       u.ahcpRocketTimer -= dt;
-      const groundTarget = state.units.find(e => e.side !== u.side && e.hp > 0 && !e.def.isFlying &&
+      const groundTarget = enemies.find(e => e.hp > 0 && !e.def.isFlying &&
         Math.abs(e.x - u.x) / TILE <= u.def.range * UNIT_SCALE);
       if (u.ahcpRocketTimer <= 0 && groundTarget) {
         u.ahcpRocketTimer = 3;
@@ -2478,7 +2527,7 @@ function update(dt) {
 
     // ── Supply Truck: heal nearby allies 40 HP/sec ────────────────────────────
     if (u.def.isSupplyTruck) {
-      const rangePx = u.def.range * TILE * UNIT_SCALE;
+      const rangePx = u.def.healRange * TILE * UNIT_SCALE;
       for (const ally of state.units) {
         if (ally.side !== u.side || ally === u || ally.hp <= 0 || ally.hp >= ally.maxHp) continue;
         if (Math.hypot(ally.x - u.x, ally.y - u.y) <= rangePx)
@@ -2674,7 +2723,7 @@ function update(dt) {
       u.facing = inRange && Math.abs(nearestEnemy.x - u.x) > 4 ? Math.sign(nearestEnemy.x - u.x) : dir;
       u.state = inRange || baseInRange ? 'fight' : 'march';
       if (u.state === 'march') {
-        if (!state.movePaused) u.want = dir * u.def.speed * TILE * UNIT_SCALE * (u.netSlow > 0 ? 0.3 : 1);
+        if (!state.movePaused && !puzzle(u, armies[1 - u.side])) u.want = dir * u.def.speed * TILE * UNIT_SCALE * (u.netSlow > 0 ? 0.3 : 1);
       } else {
         u.gatlingTimer -= dt;
         if (u.gatlingState === 'charging') {
@@ -2790,7 +2839,9 @@ function update(dt) {
       }
     }
 
-    if (u.state === 'march' && !state.movePaused && !u.def.isTower) {
+    if (u.state === 'march' && !u.def.isTower && puzzle(u, armies[1 - u.side])) {
+      u.facing = Math.sin(state.time * 3 + u.sway) > 0 ? 1 : -1;      // it looks about
+    } else if (u.state === 'march' && !state.movePaused && !u.def.isTower) {
       const dir = u.side === 0 ? 1 : -1;
       const netMult = u.netSlow > 0 ? 0.3 : 1.0;
       u.want = dir * u.def.speed * TILE * UNIT_SCALE * netMult;
@@ -3107,6 +3158,7 @@ function nuke(base) {
   for (const p of state.projectiles) if (hit(p)) p.done = true;
   state.flames = state.flames.filter(f => !hit(f));
   state.barriers = state.barriers.filter(b => !hit(b));
+  state.fx = state.fx.filter(f => f.kind !== 'fire' || !hit(f));
   base.safe = 1.5;
   state.blasts.push({ side: base.side, left: BLAST });
   tell(base.side === 0 ? 'THE LEFT BASE NUKES!' : 'THE RIGHT BASE NUKES!', base.side);
@@ -3129,6 +3181,7 @@ function updateUI() {
     show(name + '-lives', 'life', b.life);
   });
   show('status', 'text', `Units: ${state.units.length}`);
+  showPowers();
 }
 
 function showWinner() {
@@ -3267,6 +3320,7 @@ function draw() {
     ctx.globalAlpha = 1;
   }
 
+  drawPowersBehind();
   if (!state.paused) makeRoom();
   for (const u of state.units) if (u.trail) drawTrail(u);
 
@@ -3426,6 +3480,7 @@ function draw() {
     ctx.restore();
   }
 
+  drawPowersBefore();
   for (const blast of state.blasts) drawNuke(blast);
   drawNames();
   drawWords();
@@ -3592,11 +3647,11 @@ function drawUnit(u) {
   }
   if (u.diveAngle) ctx.rotate(u.diveAngle); // Zero dive tilt
   ctx.scale(s, s);
-  def.draw(ctx, u);
+  if (unseen(u.side)) drawGhost(u); else def.draw(ctx, u);
   ctx.restore();
 
   // HP bar, once it was hit
-  if (u.hp >= u.maxHp) return;
+  if (u.hp >= u.maxHp || unseen(u.side)) return;
   const bw = 13 * size, bh = 2 * size, bx = x - bw / 2, by = y - def.h * UNIT_SCALE * size - bh;
   const pct = Math.max(0, u.hp / u.maxHp);
   ctx.fillStyle = 'rgba(0,0,0,0.75)';
@@ -3616,6 +3671,7 @@ function drawNames() {
   ctx.lineJoin = 'round'; ctx.lineWidth = px / 4.5; ctx.strokeStyle = 'rgba(5,8,24,0.85)';
   for (const u of state.units) {
     if (taken.length > most) break;
+    if (unseen(u.side) || u.puzzled) continue;      // (a question mark stands there)
     const label = u.def.name, half = ctx.measureText(label).width / 2 + 2, size = sizeOf(u.def);
     let y = high(u.y) + row(u.lane) - u.def.h * UNIT_SCALE * size - 2.6 * size, free = false;
     const x = Math.max(half, Math.min(W - half, u.x + u.ox));
@@ -3640,7 +3696,7 @@ function drawWords() {
   ctx.save();
   ctx.setTransform(sharp, 0, 0, sharp, 0, 0);
   ctx.textAlign = 'center';
-  const text = paused ? 'PAUSED' : notice.text, y = h * 0.36;
+  const text = paused ? 'PAUSED' : notice.text, bars = document.getElementById('ui'), y = Math.max(h * 0.36, decks[0].power ? bars.offsetTop + bars.offsetHeight + 30 : 0);
   let px = Math.max(24, Math.min(44, w / 26));
   ctx.font = `900 ${px}px ${FONT}`;
   px *= Math.min(1, (w - 24) / ctx.measureText(text).width);
@@ -3695,15 +3751,25 @@ const toggleList = () => toggleSheet('list', () => {
       return card;
     }));
     title.style.color = `hsl(${hue} 90% 76%)`; group.className = 'group'; group.dataset.side = board.side;
-    return [title, group];
+    return board.deck.power ? [title, tellPower(board.deck.power), group] : [title, group];
   })));
 });
-// Which faction to go to war with, or all units again
-const toggleWar = () => toggleSheet('war', () => {
-  const pick = (deck, ...inside) => { const card = make('button', ...inside); card.className = 'faction'; card.style.setProperty('--hue', deck.boxes[0].hue); card.onclick = () => { toggleWar(); playWith(deck); }; return card; };
-  const every = pick(ALL, make('h3', ALL.name), make('p', 'All nine factions on one board')); every.id = 'every';
-  document.getElementById('factions').replaceChildren(...WAR.map(deck => pick(deck, make('h3', deck.name), make('div', ...deck.boxes[0].keys.map(key => make('span', picture(key, activeSide), make('b', make('i'), String(deck.price[key]))))))), every);
-});
+const tellPower = ({ name, does }) => { const line = make('p', signArt(name), make('b', name), does); line.className = 'does'; return line; };
+// Who goes to war: first your faction, then the one you fight. Or all units again
+const toggleWar = () => toggleSheet('war', () => askFaction());
+let asked = 0;
+function askFaction(own) {
+  const id = name => document.getElementById(name), go = (deck, foe) => { toggleWar(); playWith(deck, foe); };
+  asked = performance.now();
+  id('war-title').textContent = own ? 'WHO DO YOU FIGHT?' : 'PICK YOUR FACTION'; id('war-back').hidden = !own;
+  id('war-other').textContent = own ? 'RANDOM' : 'BIG BATTLE'; id('war-other').onclick = () => go(own || ALL);
+  id('factions').replaceChildren(...WAR.map(deck => {
+    const { name, price, boxes: [{ hue, keys }], power } = deck, card = make('button', make('h3', name), make('div', ...keys.map(key => make('span', picture(key, own ? 1 - activeSide : activeSide), make('b', make('i'), String(price[key]))))), tellPower(power));
+    card.className = 'faction'; card.style.setProperty('--hue', hue); if (deck === own) card.append(make('em', 'YOU'));
+    card.onclick = () => { if (performance.now() - asked < 300) return; if (own) go(own, deck); else askFaction(deck); };      // (a double tap does not pick both)
+    return card;
+  }));
+}
 
 // ── Loop ──────────────────────────────────────────────────────────────────────
 function loop(ts) {
