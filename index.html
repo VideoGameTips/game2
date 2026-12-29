@@ -6,7 +6,7 @@
 <title>Army Sim</title>
 <!-- the bar of sushigamelab.com: back, rankings, language, account. On any other site there is no such file, and the game plays without. -->
 <script src="/sushi.js" data-game="army-sim"></script>
-<script src="zh.js?v=1229"></script>
+<script src="zh.js?v=1230"></script>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { height: 100%; }
@@ -274,9 +274,9 @@ h1 { font-size: clamp(32px, 4vw, 60px); line-height: 1.15; font-weight: 900; let
   </div>
 </div>
 
-<script src="board.js?v=1236"></script>
+<script src="board.js?v=1237"></script>
 <script src="body.js?v=1231"></script>
-<script src="power.js?v=1229"></script>
+<script src="power.js?v=1230"></script>
 <script>
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
@@ -2285,8 +2285,9 @@ function spawnTurretProjectile(base, target, dmg) {
 }
 
 let guards = [[], []];   // the Shield Projectors and Fortifiers of each side, found anew every step
-function damageUnit(u, dmg, isSplash = false) {
-  if (u.shieldActive) return;
+function damageUnit(u, dmg, isSplash = false, own = false) {      // own: it was one of his own side
+  if (u.shieldActive || state.powers[u.side].armor) return;
+  if (state.powers[1 - u.side].rage && !own) dmg *= HARDER;
   if (isSplash && state) {
     // Shield Projector: allies within range take 70% less AoE damage
     if (guards[u.side].some(f => f.def.isShieldProjector && f.hp > 0 &&
@@ -2339,7 +2340,7 @@ function flyJet(u, dt, foes, base, baseX) {
   const { def } = u, ahead = u.side === 0 ? 1 : -1;
   if (u.dir === undefined) Object.assign(u, { dir: ahead > 0 ? -0.55 : Math.PI + 0.55, leg: 'climb', roll: ahead, y: UNIT_Y - 14, missileIn: 0.6, trail: [] });
   if (state.movePaused) return;
-  if (!u.prey || u.prey.hp <= 0 || !foes.length) u.prey = jetPrey(u, foes);
+  if (!u.prey || u.prey.hp <= 0) u.prey = jetPrey(u, foes);
   const prey = u.prey, tx = prey ? prey.x : baseX, ty = prey ? midY(prey) : UNIT_Y - 34;
   const dx = tx - u.x, dy = ty - u.y, dist = Math.hypot(dx, dy), aim = Math.atan2(dy, dx), level = Math.cos(u.dir) >= 0 ? 1 : -1;
 
@@ -2401,7 +2402,7 @@ function update(dt) {
   if (state.notice && (state.notice.left -= dt) <= 0) state.notice = null;
   if (state.time >= long() && state.time - dt < long()) tell('THE BASES CRACK!');
   // The fewer soldiers a side has, the faster its base goes
-  if (state.time >= long()) for (const base of state.bases) applyBaseDamage(base, base.maxHp * 0.004 * dt * state.units.filter(u => u.side !== base.side).length / (state.units.length || 1));
+  if (state.time >= long()) for (const base of state.bases) applyBaseDamage(base, base.maxHp * 0.004 * dt * state.units.filter(u => u.side !== base.side).length / (state.units.length || 1), true);
 
   for (const board of state.boards) boardStep(board, dt, state.time, (...who) => comeOut(board.side, ...who), state.spawnFrozen);
   movePowers(dt);
@@ -2409,9 +2410,9 @@ function update(dt) {
   // Turrets
   if (!state.turretFrozen) for (const base of state.bases) {
     base.turretCooldown -= dt;
-    if (base.turretCooldown <= 0 && !state.powers[base.side].dark) {
+    if (base.turretCooldown <= 0) {
       // Find nearest enemy in range
-      const enemies = unseen(1 - base.side) ? [] : state.units.filter(u => u.side !== base.side && u.hp > 0 && !u.def.isTower);
+      const enemies = state.units.filter(u => u.side !== base.side && u.hp > 0 && !u.def.isTower);
       // Base X
       const bx = base.side === 0 ? 80 : W - 80;
       let closest = null, closestDist = Infinity;
@@ -2436,16 +2437,14 @@ function update(dt) {
   guards = [[], []];
   for (const u of state.units) {
     armies[u.side].push(u);
-    if (!u.def.isTower && !unseen(u.side)) (u.def.isFlying ? air : ground)[u.side].push(u);
+    if (!u.def.isTower) (u.def.isFlying ? air : ground)[u.side].push(u);
     if (u.type === 'recon') recons[u.side].push(u);
     if (u.def.isShieldProjector || u.def.isFortifier) guards[u.side].push(u);
   }
   for (const u of state.units) {
     if (u.hp <= 0) continue;
-    const { ammo, hidden, dark } = state.powers[u.side];
-    u.cooldown -= dt * (ammo ? 2 : hidden ? 1.5 : 1); u.want = 0; u.puzzled = false;
+    u.cooldown -= state.powers[u.side].ammo ? 2 * dt : dt; u.want = 0;
     if (helpless(u)) continue;                 // it flies through the air or rolls over the ground
-    if (dark && !u.def.isJet && !u.def.alwaysAdvance) continue;
 
     // Shield logic for Tank Mech
     if (u.def.shieldHp && !u.shieldUsed && u.hp <= u.def.shieldHp) {
@@ -2462,7 +2461,7 @@ function update(dt) {
     const canTargetFlying = u.def.isFlying || u.def.isAntiAir || u.def.hitsAir || u.def.alwaysAdvance || u.def.isTower ||
       (u.def.isAdaptBot && u.adaptMode === 'air');
     const canAimAt = e => e.hp > 0 && !e.def.isTower && (e.def.isFlying ? canTargetFlying : !u.def.isAntiAir);
-    const enemies = unseen(1 - u.side) ? [] : armies[1 - u.side];
+    const enemies = armies[1 - u.side];
     const enemyBase = state.bases[u.side === 0 ? 1 : 0];
     const baseX = u.side === 0 ? W - 80 : 80;
 
@@ -2517,7 +2516,7 @@ function update(dt) {
     if (u.def.isAHCP) {
       if (u.ahcpRocketTimer === undefined) u.ahcpRocketTimer = 3;
       u.ahcpRocketTimer -= dt;
-      const groundTarget = enemies.find(e => e.hp > 0 && !e.def.isFlying &&
+      const groundTarget = state.units.find(e => e.side !== u.side && e.hp > 0 && !e.def.isFlying &&
         Math.abs(e.x - u.x) / TILE <= u.def.range * UNIT_SCALE);
       if (u.ahcpRocketTimer <= 0 && groundTarget) {
         u.ahcpRocketTimer = 3;
@@ -2723,7 +2722,7 @@ function update(dt) {
       u.facing = inRange && Math.abs(nearestEnemy.x - u.x) > 4 ? Math.sign(nearestEnemy.x - u.x) : dir;
       u.state = inRange || baseInRange ? 'fight' : 'march';
       if (u.state === 'march') {
-        if (!state.movePaused && !puzzle(u, armies[1 - u.side])) u.want = dir * u.def.speed * TILE * UNIT_SCALE * (u.netSlow > 0 ? 0.3 : 1);
+        if (!state.movePaused) u.want = dir * u.def.speed * TILE * UNIT_SCALE * (u.netSlow > 0 ? 0.3 : 1);
       } else {
         u.gatlingTimer -= dt;
         if (u.gatlingState === 'charging') {
@@ -2839,9 +2838,7 @@ function update(dt) {
       }
     }
 
-    if (u.state === 'march' && !u.def.isTower && puzzle(u, armies[1 - u.side])) {
-      u.facing = Math.sin(state.time * 3 + u.sway) > 0 ? 1 : -1;      // it looks about
-    } else if (u.state === 'march' && !state.movePaused && !u.def.isTower) {
+    if (u.state === 'march' && !state.movePaused && !u.def.isTower) {
       const dir = u.side === 0 ? 1 : -1;
       const netMult = u.netSlow > 0 ? 0.3 : 1.0;
       u.want = dir * u.def.speed * TILE * UNIT_SCALE * netMult;
@@ -3030,7 +3027,7 @@ function update(dt) {
         for (const u of state.units) {
           if (u === hitUnit || u.def.isTower) continue;
           const d = Math.hypot(u.x - p.x, u.y - p.y);
-          if (d <= splashPx) { damageUnit(u, (p.def.splashDmg || p.dmg * 0.5) * (1 - d / splashPx), true); shove(u, p.x, 1 - d / splashPx, p.def.splashDmg || p.dmg * 0.5); }
+          if (d <= splashPx) { damageUnit(u, (p.def.splashDmg || p.dmg * 0.5) * (1 - d / splashPx), true, u.side === p.side); shove(u, p.x, 1 - d / splashPx, p.def.splashDmg || p.dmg * 0.5); }
         }
         if (p.type === 'napalm') spawnNapalmZone(p);
       } else {
@@ -3136,8 +3133,9 @@ function update(dt) {
   updateUI();
 }
 
-function applyBaseDamage(base, dmg) {
+function applyBaseDamage(base, dmg, byItself = false) {
   if (base.hp <= 0 || base.safe > 0) return;
+  if (state.powers[1 - base.side].rage && !byItself) dmg *= HARDER;
   base.hp = Math.max(0, base.hp - dmg * 2 ** (Math.max(0, state.time - long()) / 120));
   if (base.hp > 0 || base.life === base.lives.length - 1) return;
   base.life++;
@@ -3151,14 +3149,13 @@ const nukeZone = side => side === 0 ? [80, W / 2] : [W / 2, W - 80];
 function nuke(base) {
   const [from, to] = nukeZone(base.side), hit = o => o.x >= from && o.x <= to;
   const away = base.side === 0 ? 1 : -1;
-  for (const u of state.units) if (hit(u) && !u.def.isTower) {
+  for (const u of state.units) if (hit(u) && !u.def.isTower && !state.powers[u.side].armor) {      // (what nothing can hurt, a nuke cannot either)
     spawnExplosion(u.x, midY(u)); u.hp = 0;
     Object.assign(u, { vx: away * (50 + Math.random() * 150), vy: -90 - Math.random() * 130, rolls: true });      // thrown away from the base
   }
   for (const p of state.projectiles) if (hit(p)) p.done = true;
   state.flames = state.flames.filter(f => !hit(f));
   state.barriers = state.barriers.filter(b => !hit(b));
-  state.fx = state.fx.filter(f => f.kind !== 'fire' || !hit(f));
   base.safe = 1.5;
   state.blasts.push({ side: base.side, left: BLAST });
   tell(base.side === 0 ? 'THE LEFT BASE NUKES!' : 'THE RIGHT BASE NUKES!', base.side);
@@ -3647,11 +3644,11 @@ function drawUnit(u) {
   }
   if (u.diveAngle) ctx.rotate(u.diveAngle); // Zero dive tilt
   ctx.scale(s, s);
-  if (unseen(u.side)) drawGhost(u); else def.draw(ctx, u);
+  def.draw(ctx, u);
   ctx.restore();
 
   // HP bar, once it was hit
-  if (u.hp >= u.maxHp || unseen(u.side)) return;
+  if (u.hp >= u.maxHp) return;
   const bw = 13 * size, bh = 2 * size, bx = x - bw / 2, by = y - def.h * UNIT_SCALE * size - bh;
   const pct = Math.max(0, u.hp / u.maxHp);
   ctx.fillStyle = 'rgba(0,0,0,0.75)';
@@ -3671,7 +3668,6 @@ function drawNames() {
   ctx.lineJoin = 'round'; ctx.lineWidth = px / 4.5; ctx.strokeStyle = 'rgba(5,8,24,0.85)';
   for (const u of state.units) {
     if (taken.length > most) break;
-    if (unseen(u.side) || u.puzzled) continue;      // (a question mark stands there)
     const label = u.def.name, half = ctx.measureText(label).width / 2 + 2, size = sizeOf(u.def);
     let y = high(u.y) + row(u.lane) - u.def.h * UNIT_SCALE * size - 2.6 * size, free = false;
     const x = Math.max(half, Math.min(W - half, u.x + u.ox));

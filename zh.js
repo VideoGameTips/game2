@@ -25,12 +25,12 @@ window.Sushi?.words({
 
   // The power of each faction
   'POWER': '大招', 'TAP!': '点！', 'LEVEL {0}': '{0} 级',
-  'RESUPPLY': '补给', '12 seconds of double fire, and 4 soldiers jump out of every truck and car.': '12 秒开枪快一倍，每辆车再跳下来 4 个兵。',
-  'VANISH': '隐身', 'For 10 seconds nobody sees your units, and they fire faster.': '10 秒谁也看不见你的兵，开枪还更快。',
-  'BLACKOUT': '断电', 'Lightning! For 5 seconds the enemy cannot move or shoot. Always: 15% more health.': '闪电劈下来，对面 5 秒动不了也打不了。平时血就多 15%。',
-  'FIRESTORM': '火海', 'Fire rains down, and the ground under the enemy burns for 7 seconds.': '天上下火，对面脚下烧 7 秒。',
-  'AIR RAID': '空袭', 'Five bombers fly over and bomb the enemy.': '5 架轰炸机飞过去，对着对面扔炸弹。',
-  'UPGRADE': '升级', 'Nothing to tap: every full bar makes all units hit 6% harder and live 6% longer, for good.': '不用点：每攒满一条，全军的攻击和血永远多 6%。',
+  'ARMOR': '护甲', 'For 12 seconds nothing can hurt your units.': '12 秒里，谁也伤不了你的兵。',
+  'AIRDROP': '空降', 'A plane flies over, and 10 special forces come down on parachutes.': '飞机飞过来，10 个特种兵跳伞下来帮你。',
+  'RECHARGE': '充电', 'All your units get their full health back. Always: 15% more health.': '你的兵全都马上回满血。平时血就多 15%。',
+  'RAGE': '怒火', 'For 12 seconds your units hit three times as hard.': '12 秒里，你的兵打人疼三倍。',
+  'RESUPPLY': '补给', '15 seconds of double fire, and 4 soldiers jump out of every truck.': '15 秒开枪快一倍，每辆卡车和医疗车再跳下来 4 个兵。',
+  'UPGRADE': '升级', 'Nothing to tap: every full bar makes your units hit 5% harder and live 5% longer, for good.': '不用点：每攒满一条，全军的攻击和血永远多 5%。',
 
   // The units
   'Riot Shield': '盾兵', 'Pistol': '手枪兵', 'Assault Rifle': '步枪兵', 'Shotgun': '霰弹枪', 'RPG': '火箭筒', 'Sniper': '狙击手', 'Flamethrower APC': '喷火车',
