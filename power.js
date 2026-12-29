@@ -262,7 +262,7 @@ function setPowers() {      // when a battle begins
   ['left', 'right'].forEach((side, i) => {
     const btn = document.getElementById(side + '-power'), { power } = decks[i];
     btn.hidden = !power; if (!power) return;
-    btn.replaceChildren(signArt(power.name), make('b', power.name), make('em'), make('span', make('i'))); btn.title = [power.does, power.gains].filter(Boolean).join(' '); btn.dataset.now = '';
+    btn.replaceChildren(signArt(power.name), make('b', power.name), make('em'), make('span', make('i'))); btn.title = power.does; btn.dataset.now = '';
   });
   showPowers();
 }
