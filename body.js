@@ -149,21 +149,21 @@ function puff(x, many) {
 }
 
 // ── How it looks ──────────────────────────────────────────────────────────────
-// Nobody stands inside another: who is in the same row makes a little room. This is only the picture; the battle reckons with u.x
-const ROOM = 17;
+// Nobody stands inside another: who is in the same row makes a little room, and a boss more. This is only the picture; the battle reckons with u.x
+const ROOM = 17, GIANT_ROOM = 40;
 function makeRoom() {
-  const rows = Array.from({ length: LANES + 1 }, () => []);      // the last one: in the air
-  for (const u of state.units) if (!u.def.isTower && !u.def.isJet && !u.def.alwaysAdvance) rows[u.def.isFlying ? LANES : u.lane].push(u);
+  const rows = Array.from({ length: LANES + 2 }, () => []);      // the last two: in the air, and the bosses behind all the others
+  for (const u of state.units) if (!u.def.isTower && !u.def.isJet && !u.def.alwaysAdvance) rows[u.def.isFlying ? LANES : u.lane === BEHIND ? LANES + 1 : u.lane].push(u);
   for (const units of rows) {
     units.sort((a, b) => a.x + a.ox - b.x - b.ox);
     for (let i = 1; i < units.length; i++) {
       const a = units[i - 1], b = units[i], lacks = (halfOf(a) + halfOf(b)) * view.size - (b.x + b.ox - a.x - a.ox);
       if (lacks > 0) { const way = Math.min(lacks / 2, 0.7); a.ox -= way; b.ox += way; }
     }
-    for (const u of units) u.ox = near(u.ox * 0.985, ROOM);
+    for (const u of units) u.ox = near(u.ox * 0.985, u.def.boss ? GIANT_ROOM : ROOM);
   }
 }
-const halfOf = u => (u.def.isFlying ? (weightOf(u.type) < 1 ? 4 : 12) : onWheels(u) ? 9 : 5);
+const halfOf = u => (u.def.isFlying ? (weightOf(u.type) < 1 ? 4 : 12) : onWheels(u) ? 9 : 5) * (u.def.boss ? giantSize(u.def) * 0.8 : 1);
 // A step lifts who walks, a bump in the ground shakes who drives: [how high, how far it leans]
 function gait(u) {
   if (u.def.isFlying || Math.abs(u.vx) < 3 || helpless(u)) return [0, 0];
@@ -188,10 +188,11 @@ function drawBody(b) {
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.globalAlpha = Math.min(1, b.life * 1.6);
   ctx.beginPath(); ctx.ellipse(b.x + b.ox, high(UNIT_Y) + row(b.lane) + 1, (b.man ? 7 : 11) * size, 2.5 * size, 0, 0, Math.PI * 2); ctx.fill();
   ctx.save();
-  ctx.translate(b.x + b.ox, high(b.y) + row(b.lane) - mid); ctx.rotate(b.tilt); ctx.scale(b.facing, 1);
+  ctx.translate(b.x + b.ox, footOf(b) + row(b.lane) - mid); ctx.rotate(b.tilt); ctx.scale(b.facing, 1);
   ctx.drawImage(art, -wide / 2, mid - wide / 2, wide, wide);
   ctx.restore();
   ctx.globalAlpha = 1;
+  if (b.def.boss) blowUp(b, b.x + b.ox, footOf(b) + row(b.lane), b.def.h * s);
 }
 // Who jumps out of a helicopter hangs on this
 function drawChute(u, size) {

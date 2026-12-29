@@ -98,7 +98,7 @@ function flame(x, y, tall, seed, a) {
 }
 
 // Where somebody stands on the screen: his middle, his feet, how big he is
-const placeOf = u => { const s = sizeOf(u.def) * UNIT_SCALE; return { x: u.x + u.ox, y: high(u.y) + row(u.lane), s, tall: u.def.h * s }; };
+const placeOf = u => { const s = sizeOf(u.def) * UNIT_SCALE; return { x: u.x + u.ox, y: footOf(u) + row(u.lane), s, tall: u.def.h * s }; };
 
 // Behind the units: who is in a rage burns, and it does not hurt him. The shadow of the plane
 function drawPowersBehind() {
@@ -130,7 +130,7 @@ function drawPowersBefore() {
     else if (f.kind === 'up') chevrons(f);
     else if (f.kind === 'plus') plusses(f);
     else if (f.kind === 'shield') { const { x, y, s, tall } = placeOf(f.u), k = Math.min(1, f.t * 5); ctx.globalAlpha = Math.max(0, 1 - f.t / 0.9); shieldSign(ctx, x, y - tall * 0.55, s * (1.7 - k * 0.6)); ctx.globalAlpha = 1; }
-    else if (f.kind === 'burst') { const { x, y, s, tall } = placeOf(f.u); blob(cloud('#fffbe0', '#ffd257', '#ff8a1f', 'rgba(214,70,10,0)'), x, y - tall * 0.4, (12 + f.t * 60) * s, 0.9 - f.t / 0.5); }
+    else if (f.kind === 'burst') { const { x, y, s, tall } = placeOf(f.u); blob(cloud(...FIREBALL), x, y - tall * 0.4, (12 + f.t * 60) * s, 0.9 - f.t / 0.5); }
   }
 }
 

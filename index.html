@@ -275,8 +275,9 @@ h1 { font-size: clamp(32px, 4vw, 60px); line-height: 1.15; font-weight: 900; let
 </div>
 
 <script src="board.js?v=1237"></script>
-<script src="body.js?v=1231"></script>
-<script src="power.js?v=1230"></script>
+<script src="body.js?v=1232"></script>
+<script src="power.js?v=1231"></script>
+<script src="hurt.js?v=1230"></script>
 <script>
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
@@ -738,7 +739,7 @@ const UNIT_DEFS = {
     dmg: 10, rate: 5, range: 8, speed: 0.8,
     h: 28,
     isFlying: true,
-    ballColor: [['#9fb8ff', '#3f63d8', '#1c2f86'], ['#ffb0a6', '#d2443c', '#74161a']],
+    ballColor: [['#9fb8ff', '#3f63d8', '#1c2f86'], ['#ffb0a6', '#d2443c', '#74161a']], gun: [13, -8.6],
     // Round nose, a wide door with a gunner's place, skids, and a pod of rockets on each side
     draw(ctx, u) {
       const [light, mid, dark] = this.ballColor[u.side];
@@ -1310,7 +1311,7 @@ const UNIT_DEFS = {
   ahcp: {
     name: 'Attack Helicopter', hp: 1200, maxHp: 1200,
     dmg: 20, rate: 10, range: 6, speed: 1.0,
-    h: 28, isFlying: true, isAHCP: true,
+    h: 28, isFlying: true, isAHCP: true, gun: [31, -2.6],
     rocketDmg: 200, rocketSplashR: 2.5,
     ballColor: [['#a9bdd8', '#4a6285', '#22314a'], ['#f0a99c', '#a83a32', '#571418']],
     // Slim, two seats one behind the other, a gun under its chin and short wings full of rockets
@@ -1653,7 +1654,7 @@ const UNIT_DEFS = {
     name: 'Light Helicopter', hp: 350, maxHp: 350,
     dmg: 25, rate: 4, range: 6, speed: 1.7,
     h: 22, isFlying: true,
-    ballColor: [['#a6f0ee', '#1f9ea8', '#0e525c'], ['#ffb3d0', '#d0407c', '#701c40']],
+    ballColor: [['#a6f0ee', '#1f9ea8', '#0e525c'], ['#ffb3d0', '#d0407c', '#701c40']], gun: [16, -5.8],
     // Small and quick: a glass egg with a thin tail, and a gun on its side
     draw(ctx, u) {
       const [light, mid, dark] = this.ballColor[u.side];
@@ -2005,6 +2006,7 @@ function startGame() {
     winner: -1,
     blasts: [],            // nukes going off: { side, left }
     powers: [newPower(), newPower()], fx: [],      // what the factions can do once in a while: power.js
+    hits: [],              // the numbers that jump out of whoever is hit: hurt.js
   };
   Object.assign(boards, { levels: [{}, {}], over: null }); repaint(); setPowers();
   ['left', 'right'].forEach((name, side) => { document.getElementById(name + '-name').textContent = decks[side] === ALL ? name.toUpperCase() + ' BASE' : decks[side].name; });
@@ -2079,20 +2081,20 @@ function stopAsking() {
 
 let nextLane = 0;
 // In a faction war a unit can be several times as strong as usual (and who comes along with it is as strong), and some shoot at
-// what flies as well as at what walks. The more balls it takes, the bigger it is, and a boss most of all
+// what flies as well as at what walks. The more balls it takes, the bigger it is, and a boss is a giant: hurt.js
 const GROWS = ['hp', 'maxHp', 'dmg', 'splashDmg', 'clusterDmg', 'rocketDmg', 'napalmDmg', 'missileDmg', 'kamikazeDmg'], stronger = {};
 const strong = (key, times, hitsAir) => stronger[key + times + hitsAir] ??= GROWS.reduce((def, what) => (what in def ? { ...def, [what]: def[what] * times } : def),
-  { ...UNIT_DEFS[key], times, ...(hitsAir && { hitsAir, isAntiAir: false }), big: Math.min(1.75, 1 + Math.log2(WAR.find(({ price }) => price[key])?.price[key] || 1) * 0.16 + (WAR.some(({ boss }) => boss === key) ? 0.25 : 0)) });
+  { ...UNIT_DEFS[key], times, ...(hitsAir && { hitsAir, isAntiAir: false }), big: 1 + Math.log2(WAR.find(({ price }) => price[key])?.price[key] || 1) * 0.16, boss: WAR.some(({ boss }) => boss === key) });
 function spawnUnit(side, key, times = 1, hitsAir = false) {
   const def = times === 1 && !hitsAir ? UNIT_DEFS[key] : strong(key, times, hitsAir);
   // Spawn behind the base (left side: near left edge, right side: near right edge)
   const x = side === 0 ? 30 : W - 30;
   const id = Math.random().toString(36).slice(2);
   // Zeros spawn at the top of the screen; other fliers climb from the ground
-  const y = def.alwaysAdvance ? 8 : def.isFlying ? UNIT_Y - 4 : UNIT_Y, hp = def.hp * state.powers[side].health;
+  const y = def.alwaysAdvance ? 8 : def.isFlying ? UNIT_Y - 4 : UNIT_Y, hp = def.hp * state.powers[side].health, lane = def.isTower ? 0 : nextLane++ % LANES;
   return {
     id, side, type: key, def,
-    lane: def.isTower ? 0 : nextLane++ % LANES,   // which row it is drawn in, nothing else
+    lane: def.boss && !def.isFlying ? BEHIND : lane,   // which row it is drawn in, nothing else
     hp, maxHp: hp,
     x, y,
     facing: side === 0 ? 1 : -1,   // turns round for an enemy behind it
@@ -2148,7 +2150,7 @@ function calcDamage(def, targetDef, dist, targetSide, attackerSide) {
 }
 
 function spawnMuzzle(x, y, u) {   // u: whose gun, if it is a unit's
-  state.particles.push({ type: 'muzzle', x, y, life: 0.12, maxLife: 0.12, dir: u ? u.facing : 0, lane: u?.lane, gun: u?.def.gun, tall: u ? u.y - y : 0 });
+  state.particles.push({ type: 'muzzle', x, y, life: 0.12, maxLife: 0.12, at: u && muzzleOf(u), wide: u ? wideOf(u) : 1 });
 }
 function spawnBlood(x, y, metal) {      // metal: sparks
   for (let i = 0; i < 5; i++) {
@@ -2179,14 +2181,14 @@ const midY = u => u.y - u.def.h * UNIT_SCALE / 2;
 
 function spawnProjectile(from, toUnit, dmg, def) {
   state.projectiles.push({
-    x: from.x + from.ox + from.facing * 8,
+    x: from.x + near(from.ox, ROOM) + from.facing * 8,
     y: midY(from),
     tx: toUnit.x, ty: midY(toUnit),
     targetUnit: toUnit,
     speed: from.type === 'sniper' ? 600 : from.type === 'rpg' ? 300 : 500,
     dmg,
     type: from.type,
-    side: from.side, lane: from.lane,
+    side: from.side, lane: from.lane, ...outOf(from),
     def,
     canHitFlying: !!(def.isAntiAir || def.isFlying || def.isTower || def.hitsAir || from.adaptMode === 'air'),
     groundProjectile: !(def.isFlying || def.isAntiAir),
@@ -2300,6 +2302,7 @@ function damageUnit(u, dmg, isSplash = false, own = false) {      // own: it was
         Math.hypot(f.x - u.x, f.y - u.y) <= f.def.range * TILE * UNIT_SCALE))
       dmg *= 0.85;
   }
+  if (u.hp > 0) seeHit(u, dmg);
   u.hp -= dmg;
 }
 
@@ -2881,7 +2884,7 @@ function update(dt) {
             if (inLine && Math.abs(eY - beamY) < 20) { damageUnit(e, u.def.dmg); struck(e, u.facing, u.def.dmg); }
           }
           // Laser beam particle
-          state.particles.push({ type: 'laser', lane: u.lane, x: u.x, y: beamY, endX: beamEndX, endY: beamY, life: 0.08, maxLife: 0.08 });
+          state.particles.push({ type: 'laser', lane: u.lane, ...outOf(u), x: u.x, y: beamY, endX: beamEndX, endY: beamY, life: 0.08, maxLife: 0.08 });
         } else if (u.def.isMortar) {
           spawnArcMissile(u, u.target.x + (Math.random()-0.5)*20, u.target.y, u.def.dmg, u.def);
         } else if (u.def.isCluster) {
@@ -3136,7 +3139,9 @@ function update(dt) {
 function applyBaseDamage(base, dmg, byItself = false) {
   if (base.hp <= 0 || base.safe > 0) return;
   if (state.powers[1 - base.side].rage && !byItself) dmg *= HARDER;
-  base.hp = Math.max(0, base.hp - dmg * 2 ** (Math.max(0, state.time - long()) / 120));
+  dmg *= 2 ** (Math.max(0, state.time - long()) / 120);
+  seeHit(base, dmg);
+  base.hp = Math.max(0, base.hp - dmg);
   if (base.hp > 0 || base.life === base.lives.length - 1) return;
   base.life++;
   base.hp = base.maxHp = base.lives[base.life];
@@ -3228,7 +3233,7 @@ const FLAME = document.createElement('canvas');
 // can be seen: `size` times. High up it is less, so that the planes stay on the screen.
 const FONT = 'system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
 const LANES = 4;   // the units walk in rows one behind the other, otherwise an army is one heap
-const view = { w: 0, h: 0, sharp: 1, k: 1, ground: 0, size: 1, high: 1, wall: 0, feet: 0, lane: 0, name: 14, back: document.createElement('canvas') };
+const view = { w: 0, h: 0, sharp: 1, k: 1, ground: 0, size: 1, high: 1, wall: 0, sky: 0, feet: 0, lane: 0, name: 14, back: document.createElement('canvas') };
 function fit() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
@@ -3236,7 +3241,7 @@ function fit() {
   const size = Math.max(1.5, Math.min(2.6 * k, Math.max(1.9 * k, ground / 170))) / k;
   const top = document.getElementById('ui').offsetTop + 66;   // the highest planes fly below the bars
   Object.assign(view, { w, h, sharp, k, ground, size, name: 14 / k, feet: below * 0.45 / k, lane: below * 0.18 / k,
-    high: Math.max(0.3, Math.min(size, ((ground - top) / k - 30 * size) / (UNIT_Y - 8 - 30))),
+    high: Math.max(0.3, Math.min(size, ((ground - top) / k - 30 * size) / (UNIT_Y - 8 - 30))), sky: (ground - top) / k,
     wall: Math.min(size, (ground - top + 8) / k / 69 - 0.52) });      // the tallest base, with its lights, ends below the bars as well
   canvas.width = view.back.width = Math.round(w * sharp); canvas.height = view.back.height = Math.round(h * sharp);
   scenery(view.back.getContext('2d'));
@@ -3249,7 +3254,7 @@ function high(y) {
   return GROUND_Y + view.feet - (up < 0 ? up * 0.4 : up < 30 ? up * view.size : 30 * view.size + (up - 30) * view.high);
 }
 const row = lane => ((lane ?? (LANES - 1) / 2) - (LANES - 1) / 2) * view.lane;
-const sizeOf = def => view.size * (def.isTower ? 0.66 : def.isBoss ? 1.15 : def.big || 1);
+const sizeOf = def => view.size * (def.isTower ? 0.66 : def.isBoss ? 1.15 : def.boss ? giantSize(def) : def.big || 1);
 // what is drawn next around x, y comes to its place on the screen, that much bigger
 function put(x, y, size, lane) { ctx.translate(x, high(y) + row(lane)); ctx.scale(size, size); ctx.translate(-x, -y); }
 
@@ -3356,7 +3361,7 @@ function draw() {
   }
 
   // Units, those at the back first. The dead lie behind the living of their row
-  for (let lane = 0; lane < LANES; lane++) {
+  for (let lane = BEHIND; lane < LANES; lane++) {
     for (const b of state.bodies) if (b.lane === lane) drawBody(b);
     for (const u of state.units) if (u.lane === lane) drawUnit(u);
   }
@@ -3366,18 +3371,17 @@ function draw() {
     if (pt.type === 'muzzle') {
       ctx.globalAlpha = pt.life / pt.maxLife;
       ctx.fillStyle = '#ffe082';
-      ctx.beginPath();
-      const [gx, gy] = pt.gun || [24, 0], s = UNIT_SCALE * size;   // at the end of the gun as it is drawn: a car says where that is
-      ctx.arc(pt.x + pt.dir * (gx * s - 12), pt.gun ? high(pt.y + pt.tall) + row(pt.lane) + gy * s : high(pt.y) + row(pt.lane), 6 * big, 0, Math.PI * 2);
-      ctx.fill();
+      const [x, y] = pt.at || [pt.x, high(pt.y)];
+      if (pt.wide > 1.4) blob(cloud(...FIREBALL), x, y, 12 * big * pt.wide, pt.life / pt.maxLife + 0.2);
+      else { ctx.beginPath(); ctx.arc(x, y, 6 * big * pt.wide, 0, Math.PI * 2); ctx.fill(); }
       ctx.globalAlpha = 1;
     } else if (pt.type === 'laser') {
-      const y = high(pt.y) + row(pt.lane);
+      const y = high(pt.y) + row(pt.lane) - pt.rise;
       ctx.globalAlpha = pt.life / pt.maxLife;
       for (const [color, width] of [['rgba(100,220,255,0.5)', 5], ['#80d8ff', 1.5]]) {
         ctx.strokeStyle = color;
         ctx.lineWidth = width * big;
-        ctx.beginPath(); ctx.moveTo(pt.x, y); ctx.lineTo(pt.endX, y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(pt.gun, y); ctx.lineTo(pt.endX, y); ctx.stroke();
       }
       ctx.globalAlpha = 1;
     }
@@ -3385,9 +3389,10 @@ function draw() {
 
   // Projectiles
   for (const p of state.projectiles) {
+    if ((p.x - p.gun) * p.way < 0 && (p.tx - p.gun) * p.way > 0) continue;      // still in the barrel
     ctx.save();
-    if (p.targetUnit) p.lane += (p.targetUnit.lane - p.lane) * 0.15;   // from the row of the one who shot to the row of the one it is for
-    put(p.x, p.y, big, p.lane);
+    if (p.targetUnit) { p.lane += (p.targetUnit.lane - p.lane) * 0.15; p.rise = (p.rise || 0) * 0.85 + riseOf(p.targetUnit) * 0.15; }   // from the row and the gun of the one who shot to the row and the middle of the one it is for
+    ctx.translate(0, -(p.rise || 0)); put(p.x, p.y, big * (p.wide || 1), p.lane);
     if (p.isArc) {
       // Draw missile rocket shape rotated along arc tangent
       const t = p.progress;
@@ -3480,6 +3485,7 @@ function draw() {
   drawPowersBefore();
   for (const blast of state.blasts) drawNuke(blast);
   drawNames();
+  drawHits();
   drawWords();
 }
 
@@ -3578,7 +3584,7 @@ function drawBeacon() {
 
 // The front wall of a base stands where the rules have it, at 80 and at 720
 function drawBase(base) {
-  const side = base.side, dir = side === 0 ? 1 : -1, tall = (48 + base.life * 7) * view.wall, wide = 75;      // a taller wall for every life
+  const side = base.side, dir = side === 0 ? 1 : -1, tall = wallOf(base), wide = 75, ruin = ruinOf(base);
   ctx.save();
   ctx.translate(side === 0 ? 80 : W - 80, GROUND_Y + view.feet * 0.7);
   ctx.scale(dir, 1);   // both are drawn as the left one: the wall ends at 0, the gun looks to the right
@@ -3590,7 +3596,8 @@ function drawBase(base) {
   ctx.strokeRect(-wide, -tall, wide, tall);
   // Battlements
   ctx.fillStyle = side === 0 ? '#1976d2' : '#c62828';
-  for (let i = 0; i < 3; i++) ctx.fillRect(-wide + 7 + i * 23, -tall - 13, 15, 13);
+  for (let i = 0; i < 3; i++) ctx.fillRect(-wide + 7 + i * 23, -tall, 15, -13 * TEETH[ruin][i]);
+  rifts(ruin, wide, tall);
 
   // The gun, at the height its shots come from
   const s = view.size * 0.6;
@@ -3622,7 +3629,7 @@ function drawBase(base) {
 const BASE = [['#1f7fe0', '#0d3f8f'], ['#d33a33', '#7f0f0f']].map(colors => shades(ctx, -1, -1, 0, 0, ...colors));
 
 function drawUnit(u) {
-  const { def } = u, size = sizeOf(def), s = UNIT_SCALE * size, y = high(u.y) + row(u.lane), x = u.x + u.ox;
+  const { def } = u, size = sizeOf(def), s = UNIT_SCALE * size, y = footOf(u) + row(u.lane), x = u.x + u.ox, marks = marksOf(u), man = !def.isFlying && !def.isTower && !onWheels(u);
   // Shadow (always on ground, larger/faded for flying units)
   ctx.fillStyle = def.isFlying ? 'rgba(0,0,0,0.18)' : inAir(u) ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.35)';
   ctx.beginPath();
@@ -3645,11 +3652,13 @@ function drawUnit(u) {
   if (u.diveAngle) ctx.rotate(u.diveAngle); // Zero dive tilt
   ctx.scale(s, s);
   def.draw(ctx, u);
+  if (marks && man) cracks(ctx, marks);
   ctx.restore();
+  if (marks && !man) smoke(u, x, y - def.h * s * 0.6, s, marks);
 
   // HP bar, once it was hit
   if (u.hp >= u.maxHp) return;
-  const bw = 13 * size, bh = 2 * size, bx = x - bw / 2, by = y - def.h * UNIT_SCALE * size - bh;
+  const bw = 13 * size, bh = def.boss ? 3.2 * view.size : 2 * size, bx = x - bw / 2, by = y - def.h * s - bh;
   const pct = Math.max(0, u.hp / u.maxHp);
   ctx.fillStyle = 'rgba(0,0,0,0.75)';
   ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
@@ -3669,7 +3678,7 @@ function drawNames() {
   for (const u of state.units) {
     if (taken.length > most) break;
     const label = u.def.name, half = ctx.measureText(label).width / 2 + 2, size = sizeOf(u.def);
-    let y = high(u.y) + row(u.lane) - u.def.h * UNIT_SCALE * size - 2.6 * size, free = false;
+    let y = footOf(u) + row(u.lane) - u.def.h * UNIT_SCALE * size - (u.def.boss ? 4.2 * view.size : 2.6 * size), free = false;
     const x = Math.max(half, Math.min(W - half, u.x + u.ox));
     for (let i = 0; i < 3 && !free; i++, y -= px) {
       const hit = taken.filter(o => Math.abs(o.x - x) < o.half + half && Math.abs(o.y - y) < px);
