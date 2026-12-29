@@ -2200,6 +2200,20 @@ function spawnProjectile(from, toUnit, dmg, def) {
   });
 }
 
+// Something flies overhead, nobody else is in range, and he is not made to shoot at planes: he does it all the same while he walks on, a bullet every half second.
+// It is only a small part of what he does to somebody on the ground: to bring planes down one still needs those who are made for it
+const POP = 0.1, POP_EVERY = 0.5;
+function popAt(u, planes, reach, dt) {
+  if ((u.popIn = (u.popIn ?? u.sway % POP_EVERY) - dt) > 0 || u.empDisabled > 0) return;
+  const ahead = u.side === 0 ? 1 : -1; let plane = null, near = reach * TILE;
+  for (const e of planes) { const far = (e.x - u.x) * ahead; if (e.hp > 0 && far > -8 && far < near) { near = far; plane = e; } }      // (nobody turns round for one that is past)
+  if (!plane) return;
+  u.popIn = POP_EVERY;
+  spawnProjectile(u, plane, u.def.dmg * u.def.rate * (u.def.pellets || u.def.volleyCount || 1) * POP * POP_EVERY, u.def);
+  Object.assign(state.projectiles[state.projectiles.length - 1], { type: 'pop', canHitFlying: true, wide: 1 });
+  state.particles.push({ type: 'muzzle', life: 0.12, maxLife: 0.12, at: muzzleOf(u), wide: 0.6 });
+}
+
 function spawnClusterShell(from, tx, ty) {
   const x0 = from.x + (from.side === 0 ? 12 : -12);
   const y0 = from.y - from.def.h * 0.8;
@@ -2495,6 +2509,7 @@ function update(dt) {
 
     const inRange = nearestDist <= reach;
     const baseInRange = baseDistTiles <= reach;
+    if (!inRange && !baseInRange && !canTargetFlying) popAt(u, air[1 - u.side], reach, dt);
 
     // ── APS: intercept nearby enemy projectiles every 0.5s ───────────────────
     if (u.def.isAPS) {
