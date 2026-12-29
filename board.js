@@ -82,18 +82,18 @@ const LADDER = [1, 1, 2, 3, 4, 6, 8, 10, 15], TOLL = [0, 0, 0, 3, 4, 5, 7, 10, 1
 const BAR = 50, POWERS = {
   Iron: { name: 'BOOST', bar: 75, does: 'Every unit turns into the next, stronger one.', gains: 'Each time: 2% more health, for good.' },
   Shadow: { name: 'AIRDROP', does: 'A plane flies over, and 10 special forces come down on parachutes.', gains: 'Each time: 1% more critical hits, for good.' },
-  Volt: { name: 'TURBO', does: 'For 10 seconds your units walk and shoot four times as fast.', gains: 'Each time: 2% faster, for good.' },
+  Volt: { name: 'TURBO', does: 'For 8 seconds your units walk and shoot three times as fast.', gains: 'Each time: 2% faster, for good.' },
   Fire: { name: 'RAGE', does: 'For 12 seconds your units hit three times as hard.', gains: 'Each time: 1% harder, for good.' },
   Sky: { name: 'RESUPPLY', does: '15 seconds of double fire, and 4 soldiers jump out of every truck.', gains: 'Each time: units heal a bit faster, for good.' },
   Thunder: { name: 'UPGRADE', does: 'Nothing to tap: every full bar makes your units hit 5% harder and live 5% longer, for good.', passive: true },
 };
 const WAR = Object.entries({
-  Iron: [212, { pistol: [4.25], riot: [4.55], shotgun: [8.06], covertruck: [10.1], acar: [12.1], rpg: [1.46, true], ifv: [16.1], lightheli: [9.86], tank: [24.8] }],
-  Shadow: [265, { dmr: [4.93], netlauncher: [4.93], scoutbike: [8.78], sfor: [6.17], sniper: [1.18, true], fav: [14.2], transport: [3.84], sniperelite: [2.44, true], thcp: [14.2] }],
-  Volt: [184, { energypistol: [2.75], empt: [3.19], energyrifle: [3.43], shockwave: [8.71], recon: [3.34], adaptbot: [10.9], shieldproj: [8.38], railgun: [3.64], droneswarm: [4.94] }],
-  Fire: [14, { grenadier: [2.32], ceng: [1.96], overcharger: [4.25, true], ar: [3.38], clusterarty: [3.08], gatling: [3.08, true], flamethrower: [7.95], zero: [4.99], napalm: [11.1] }],
-  Sky: [198, { autorifle: [3.67], medic: [1.42], aa: [0.989, true], truck: [1.86], flak: [0.875, true], supt: [10.1], javelin: [4.48], fighter: [8.66], ahcp: [2.82] }],
-  Thunder: [44, { hmg: [4.17, true], fortifier: [2.2], mort: [0.523], atgun: [2.92], aps: [7.63], spg: [4.82], gunship: [5.84], artillery: [2.03], soviet: [11] }],
+  Iron: [212, { pistol: [4.32], riot: [4.62], shotgun: [8.19], covertruck: [10.2], acar: [12.2], rpg: [1.49, true], ifv: [16.2], lightheli: [10], tank: [25.1] }],
+  Shadow: [265, { dmr: [4.78], netlauncher: [4.78], scoutbike: [8.5], sfor: [5.97], sniper: [1.14, true], fav: [13.7], transport: [3.72], sniperelite: [2.35, true], thcp: [13.7] }],
+  Volt: [184, { energypistol: [2.83], empt: [3.28], energyrifle: [3.52], shockwave: [8.94], recon: [3.43], adaptbot: [11.2], shieldproj: [8.6], railgun: [3.73], droneswarm: [5.07] }],
+  Fire: [14, { grenadier: [2.41], ceng: [2.04], overcharger: [4.42, true], ar: [3.51], clusterarty: [3.21], gatling: [3.21, true], flamethrower: [8.26], zero: [5.19], napalm: [11.6] }],
+  Sky: [198, { autorifle: [3.58], medic: [1.38], aa: [0.965, true], truck: [1.82], flak: [0.854, true], supt: [9.78], javelin: [4.37], fighter: [8.45], ahcp: [2.76] }],
+  Thunder: [44, { hmg: [4.61, true], fortifier: [2.45], mort: [0.578], atgun: [3.23], aps: [8.45], spg: [5.34], gunship: [6.47], artillery: [2.25], soviet: [12.1] }],
 }).map(([name, [hue, units]]) => {
   const keys = Object.keys(units);
   return { name, shape: ONE, boxes: [{ name, hue, keys }], price: Object.fromEntries(keys.map((key, i) => [key, LADDER[i]])), locks: Object.fromEntries(keys.map((key, i) => [key, TOLL[i]]).filter(([, points]) => points)), how: units, boss: keys[8], power: POWERS[name] };
@@ -102,8 +102,8 @@ const WAR = Object.entries({
 // Some beat some others although both are as strong, because of what they are: planes beat who hardly shoots at planes. A long battle makes a sure win of
 // that, so it is made up for. Who against whom, and how many times as strong he is then; the other one is as much weaker. Measured like the rest
 const EDGE = {
-  'Iron Sky': 1.093, 'Shadow Thunder': 1.092, 'Thunder Sky': 1.091, 'Fire Thunder': 1.09, 'Sky Volt': 1.072, 'Thunder Iron': 1.065, 'Shadow Iron': 1.054,
-  'Volt Fire': 1.047, 'Sky Fire': 1.042, 'Iron Fire': 1.041, 'Sky Shadow': 1.033, 'Volt Shadow': 1.031, 'Shadow Fire': 1.026, 'Volt Thunder': 1.016,
+  'Thunder Sky': 1.163, 'Shadow Thunder': 1.157, 'Fire Thunder': 1.131, 'Iron Fire': 1.116, 'Sky Fire': 1.07, 'Sky Volt': 1.068, 'Volt Shadow': 1.064,
+  'Iron Sky': 1.061, 'Shadow Iron': 1.06, 'Thunder Iron': 1.056, 'Shadow Fire': 1.032, 'Sky Shadow': 1.032, 'Volt Fire': 1.014, 'Thunder Volt': 1.005,
 };
 const edgeOf = ([left, right], side) => { const [me, foe] = side ? [right.name, left.name] : [left.name, right.name]; return EDGE[`${me} ${foe}`] || 1 / (EDGE[`${foe} ${me}`] || 1); };
 

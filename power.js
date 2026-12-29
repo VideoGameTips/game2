@@ -8,7 +8,7 @@
 //                 are lucky ones (lucky), how much of their health they get back in a second (heals)
 //   state.fx      what is on its way: planes, crates, signs over somebody. t: how old it is, below 0 it is still to come
 
-const LASTS = { ammo: 15, rage: 12, turbo: 10 }, HARDER = 3, FASTER = 4, LUCKY = 3, UPGRADE = 1.05;      // seconds · how many times as hard one hits in a rage, how fast one is in a turbo, how hard a lucky hit is · how much stronger with each level
+const LASTS = { ammo: 15, rage: 12, turbo: 8 }, HARDER = 3, FASTER = 3, LUCKY = 3, UPGRADE = 1.05;      // seconds · how many times as hard one hits in a rage, how fast one is in a turbo, how hard a lucky hit is · how much stronger with each level
 const TRUCKS = ['truck', 'supt'], CREW = ['autorifle', 'medic', 'autorifle', 'autorifle'], JUMPERS = 10;
 const newPower = () => ({ ammo: 0, rage: 0, turbo: 0, health: 1, harder: 1, quick: 1, lucky: 0, heals: 0 });
 const army = side => state.units.filter(u => u.side === side && u.hp > 0 && !u.def.isTower);

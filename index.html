@@ -2585,7 +2585,8 @@ function update(dt) {
     }
 
     // ── EMP Trooper: pulse disables vehicles/electronics in R3 every 6s ─────────
-    if (u.def.isEMP) {
+    // (this, and the shockwave, do not come more often to who is quicker, or the others could never move again)
+    if (u.def.isEMP && turn === 1) {
       if (u.empTimer > 0) u.empTimer -= dt;
       if (u.empTimer <= 0 && u.state === 'fight') {
         u.empTimer = u.def.empCooldown;
@@ -2610,7 +2611,7 @@ function update(dt) {
     if (u.netSlow > 0) u.netSlow = Math.max(0, u.netSlow - dt);
 
     // ── Shockwave: push enemies back R3 every 3s ─────────────────────────────
-    if (u.def.isShockwave) {
+    if (u.def.isShockwave && turn === 1) {
       if (u.shockwaveTimer > 0) u.shockwaveTimer -= dt;
       if (u.shockwaveTimer <= 0 && u.state === 'fight') {
         u.shockwaveTimer = u.def.shockwaveCooldown;

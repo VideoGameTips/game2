@@ -28,7 +28,7 @@ window.Sushi?.words({
   '+{0}% HEALTH': '全军的血 +{0}%', '+{0}% CRITS': '暴击的机会 +{0}%', '+{0}% SPEED': '全军的速度 +{0}%', '+{0}% DAMAGE': '全军的攻击 +{0}%', 'HEALS {0}% A SECOND': '每秒自己回血 {0}%', '+{0}% DAMAGE AND HEALTH': '全军的攻击和血 +{0}%',
   'BOOST': '强化', 'Every unit turns into the next, stronger one.': '每个兵都变成下一种更厉害的兵。', 'Each time: 2% more health, for good.': '每放一次，血永远多 2%。',
   'AIRDROP': '空降', 'A plane flies over, and 10 special forces come down on parachutes.': '飞机飞过来，10 个特种兵跳伞下来帮你。', 'Each time: 1% more critical hits, for good.': '每放一次，暴击的机会永远多 1%。',
-  'TURBO': '超速', 'For 10 seconds your units walk and shoot four times as fast.': '10 秒里，你的兵走路、开枪都快四倍。', 'Each time: 2% faster, for good.': '每放一次，永远快 2%。',
+  'TURBO': '超速', 'For 8 seconds your units walk and shoot three times as fast.': '8 秒里，你的兵走路、开枪都快三倍。', 'Each time: 2% faster, for good.': '每放一次，永远快 2%。',
   'RAGE': '怒火', 'For 12 seconds your units hit three times as hard.': '12 秒里，你的兵打人疼三倍。', 'Each time: 1% harder, for good.': '每放一次，攻击永远多 1%。',
   'RESUPPLY': '补给', '15 seconds of double fire, and 4 soldiers jump out of every truck.': '15 秒开枪快一倍，每辆卡车和医疗车再跳下来 4 个兵。', 'Each time: units heal a bit faster, for good.': '每放一次，自己回血永远快一点。',
   'UPGRADE': '升级', 'Nothing to tap: every full bar makes your units hit 5% harder and live 5% longer, for good.': '不用点：每攒满一条，全军的攻击和血永远多 5%。',
