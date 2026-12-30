@@ -1,7 +1,7 @@
 // The Chinese words of this game. Every text it shows is looked up here while the language of
 // sushigamelab.com is Chinese (docs/game-standard.md there). A line that is missing stays English.
 window.Sushi?.words({
-  'Army Sim': '小人大战', 'LEFT BASE': '左边基地', 'RIGHT BASE': '右边基地', 'Units: {0}': '场上 {0} 个',
+  'Army Sim · 小人大战': '小人大战', 'Army Sim': '小人大战', 'LEFT BASE': '左边基地', 'RIGHT BASE': '右边基地', 'Units: {0}': '场上 {0} 个',
   'Tap a ball board to drop a ball. Break the other base to win.': '点一下弹珠台，就掉一个球。打掉对面的基地就赢。',
   'SPLIT makes two balls, SPAWN brings units, DEV gives points that open locks.': '掉进「分裂」变成两个球，「出兵」来一个兵，「研发」给点数，用来开锁。',
   'Keys: A, D, S, W for the left board, arrows for the right one, P pauses.': '键盘：左边用 A、D、S，右边用方向键，W 和 ↑ 开锁，P 暂停。',
